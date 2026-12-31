@@ -1,0 +1,266 @@
+{% extends 'dashboard_base.html' %}
+{% load static %}
+
+{% block title %}Dashboard | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{# Section A: Page Heading & Date Display #}
+<div class="dashboard-page-header">
+    <div>
+        <h1 class="page-title mb-1">Dashboard</h1>
+        <p class="text-muted mb-0">Welcome back. Here's what's happening with your clubs.</p>
+    </div>
+    <div class="app-date-pill">
+        <i class="bi bi-calendar-event" aria-hidden="true"></i>
+        <span>{% if current_date_display %}{{ current_date_display }}{% else %}{% now "l, F j, Y" %}{% endif %}</span>
+    </div>
+</div>
+
+{# Section B: Welcome Hero Banner #}
+<section class="dashboard-hero mb-4" aria-label="Welcome banner">
+    <img
+        src="{% static 'images/amu-campus.webp' %}"
+        alt="Students collaborating at an outdoor campus table"
+        class="dashboard-hero-img d-none d-sm-block">
+    <div class="dashboard-hero-overlay" aria-hidden="true"></div>
+    <div class="dashboard-hero-content">
+        <span class="dashboard-hero-badge">
+            <i class="bi bi-stars" aria-hidden="true"></i>
+            <span>Student Community</span>
+        </span>
+        <h2 class="dashboard-hero-title">
+            Welcome back, <span class="text-brand-orange">{% firstof request.user.first_name current_user_first_name request.user.get_full_name request.user.username 'Student' %}!</span>
+        </h2>
+        <p class="dashboard-hero-subtitle mb-0">
+            Discover new clubs, connect with fellow students, and make the most of campus life.
+        </p>
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            {# Temporary URL placeholders until backend route names are confirmed #}
+            <a href="{{ clubs_url|default:'#' }}" class="btn-app-primary">
+                <i class="bi bi-compass" aria-hidden="true"></i>
+                <span>Explore Clubs</span>
+                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </a>
+            <a href="{{ events_url|default:'#' }}" class="btn-app-hero-secondary">
+                <span>View Events</span>
+            </a>
+        </div>
+    </div>
+</section>
+
+{# Section C: Statistics Cards #}
+<section class="row g-3 g-lg-4 mb-4" aria-label="Dashboard statistics">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                <i class="bi bi-people"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Joined Clubs</div>
+                <div class="stat-card-value">{{ joined_clubs_count|default:0 }}</div>
+                <div class="text-muted small">Active memberships</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-amber" aria-hidden="true">
+                <i class="bi bi-file-earmark-text"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Pending Applications</div>
+                <div class="stat-card-value">{{ pending_applications_count|default:0 }}</div>
+                <div class="text-muted small">Awaiting review</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                <i class="bi bi-calendar-event"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Upcoming Events</div>
+                <div class="stat-card-value">{{ upcoming_events_count|default:0 }}</div>
+                <div class="text-muted small">On the club calendar</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-violet" aria-hidden="true">
+                <i class="bi bi-megaphone"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Announcements</div>
+                <div class="stat-card-value">{{ announcements_count|default:0 }}</div>
+                <div class="text-muted small">Campus updates</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Sections D & E: Upcoming Events & Recent Announcements #}
+<section class="row g-3 g-lg-4 mb-4" aria-label="Upcoming events and announcements">
+    {# Section D: Upcoming Events #}
+    <div class="col-12 col-xl-6">
+        <div class="surface-card h-100">
+            <div class="panel-header">
+                <h2 class="panel-title">Upcoming Events</h2>
+                <a href="{{ events_url|default:'#' }}" class="app-link-inline">
+                    <span>View all</span>
+                    <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </a>
+            </div>
+            <div class="panel-body">
+                {% for event in upcoming_events %}
+                <a href="{{ event.detail_url|default:'#' }}" class="panel-row">
+                    <span class="date-tile" aria-hidden="true">
+                        <span class="date-tile-month">{% if event.date %}{{ event.date|date:"M" }}{% else %}--{% endif %}</span>
+                        <span class="date-tile-day">{% if event.date %}{{ event.date|date:"j" }}{% else %}--{% endif %}</span>
+                    </span>
+                    <span class="min-w-0 flex-grow-1">
+                        <span class="panel-row-title">{% firstof event.title event.name 'Untitled Event' %}</span>
+                        {% if event.club %}
+                        <span class="d-block text-muted">{{ event.club }}</span>
+                        {% endif %}
+                        <span class="d-flex flex-wrap align-items-center gap-3 text-muted small mt-1">
+                            {% if event.date %}
+                            <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ event.date|date:"M j, Y" }}</span>
+                            {% endif %}
+                            {% if event.location %}
+                            <span><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ event.location }}</span>
+                            {% endif %}
+                            {% if event.status %}
+                            <span class="app-status-badge app-status-info">{{ event.status }}</span>
+                            {% endif %}
+                        </span>
+                    </span>
+                    <i class="bi bi-chevron-right text-muted ms-auto" aria-hidden="true"></i>
+                </a>
+                {% empty %}
+                <div class="empty-state">
+                    <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                        <i class="bi bi-calendar-x"></i>
+                    </span>
+                    <h3 class="h6 mb-0">No upcoming events</h3>
+                    <p class="text-muted small mb-0">Scheduled club events and activities will appear here.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    {# Section E: Recent Announcements #}
+    <div class="col-12 col-xl-6">
+        <div class="surface-card h-100">
+            <div class="panel-header">
+                <h2 class="panel-title">Recent Announcements</h2>
+                <a href="{{ announcements_url|default:'#' }}" class="app-link-inline">
+                    <span>View all</span>
+                    <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </a>
+            </div>
+            <div class="panel-body">
+                {% for announcement in recent_announcements %}
+                <a href="{{ announcement.detail_url|default:'#' }}" class="panel-row">
+                    <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                        <i class="bi bi-megaphone"></i>
+                    </span>
+                    <span class="min-w-0 flex-grow-1">
+                        <span class="panel-row-title">{% firstof announcement.title 'Announcement' %}</span>
+                        {% if announcement.description %}
+                        <span class="d-block text-muted small">{{ announcement.description|truncatewords:18 }}</span>
+                        {% elif announcement.summary %}
+                        <span class="d-block text-muted small">{{ announcement.summary|truncatewords:18 }}</span>
+                        {% endif %}
+                        <span class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                            {% if announcement.category %}
+                            <span class="app-status-badge app-status-info">{{ announcement.category }}</span>
+                            {% endif %}
+                            {% if announcement.published_at %}
+                            <span class="text-muted small">{{ announcement.published_at|date:"M j, Y" }}</span>
+                            {% elif announcement.created_at %}
+                            <span class="text-muted small">{{ announcement.created_at|date:"M j, Y" }}</span>
+                            {% endif %}
+                        </span>
+                    </span>
+                    <i class="bi bi-chevron-right text-muted ms-auto" aria-hidden="true"></i>
+                </a>
+                {% empty %}
+                <div class="empty-state">
+                    <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                        <i class="bi bi-megaphone"></i>
+                    </span>
+                    <h3 class="h6 mb-0">No announcements yet</h3>
+                    <p class="text-muted small mb-0">Updates from your clubs and Student Affairs will appear here.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Section F: Recommended Clubs #}
+<section aria-label="Recommended clubs">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h2 class="h5 mb-1">Recommended Clubs</h2>
+            <p class="text-muted small mb-0">Find a student community that matches your interests.</p>
+        </div>
+        <a href="{{ clubs_url|default:'#' }}" class="app-link-inline">
+            <span>Browse all clubs</span>
+            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+        </a>
+    </div>
+
+    <div class="row g-3 g-lg-4">
+        {% for club in recommended_clubs %}
+        <div class="col-12 col-sm-6 col-xl-4">
+            <article class="surface-card club-card">
+                <div class="club-card-media">
+                    {% if club.image and club.image.url %}
+                    <img src="{{ club.image.url }}" alt="{{ club.name }}" class="club-card-img" loading="lazy">
+                    {% elif club.image_url %}
+                    <img src="{{ club.image_url }}" alt="{{ club.name }}" class="club-card-img" loading="lazy">
+                    {% else %}
+                    <div class="club-card-fallback" role="img" aria-label="{{ club.name }}">
+                        <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+                    </div>
+                    {% endif %}
+                    {% if club.category %}
+                    <span class="app-status-badge app-status-brand club-card-badge">{{ club.category }}</span>
+                    {% endif %}
+                </div>
+                <div class="club-card-body">
+                    <h3 class="h6 mb-1">{{ club.name }}</h3>
+                    <p class="text-muted small mb-3 flex-grow-1">
+                        {% if club.description %}{{ club.description|truncatewords:20 }}{% else %}Student club at Arba Minch University.{% endif %}
+                    </p>
+                    <div>
+                        <a href="{{ club.detail_url|default:'#' }}" class="app-link-inline">
+                            <span>View club</span>
+                            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </div>
+            </article>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="surface-card empty-state">
+                <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                    <i class="bi bi-compass"></i>
+                </span>
+                <h3 class="h6 mb-0">No recommended clubs available</h3>
+                <p class="text-muted small mb-2">Explore the full club directory to find student organizations to join.</p>
+                <a href="{{ clubs_url|default:'#' }}" class="btn-app-secondary">Explore Clubs</a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

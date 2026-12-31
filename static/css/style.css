@@ -148,6 +148,10 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--color-primary) !important;
 }
 
+.min-w-0 {
+    min-width: 0;
+}
+
 a {
     color: var(--color-link);
     text-decoration: none;
@@ -907,6 +911,63 @@ a:hover {
     font-size: 1.125rem;
     font-weight: 700;
     line-height: 1.1;
+}
+
+/* Recommended Club Cards */
+.club-card {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.club-card-media {
+    position: relative;
+    height: 9rem;
+    background-color: var(--color-charcoal);
+    overflow: hidden;
+}
+
+.club-card-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.club-card-fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--color-charcoal);
+    color: var(--color-blue-100);
+    font-size: 2rem;
+}
+
+.club-card-badge {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+}
+
+.club-card-body {
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+}
+
+/* Empty States */
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2rem 1rem;
+    gap: 0.5rem;
 }
 
 /* Reduced Motion Support */
