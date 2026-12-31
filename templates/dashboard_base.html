@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+
+{% block layout %}
+<div class="dashboard-layout">
+    {% include 'components/sidebar.html' %}
+
+    <div class="dashboard-workspace">
+        {% include 'components/navbar.html' %}
+
+        <main id="main-content" class="app-main dashboard-main" tabindex="-1">
+            <div class="dashboard-container">
+                {% block dashboard_content %}{% endblock %}
+
+                <footer class="app-footer mt-5 pt-3 border-top d-flex flex-wrap justify-content-between gap-2 text-muted small">
+                    <span>&copy; {{ current_year|default:'2026' }} Arba Minch University</span>
+                    <span>Student Clubs Portal</span>
+                </footer>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}
