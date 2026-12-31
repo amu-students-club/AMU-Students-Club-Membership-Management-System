@@ -1,0 +1,102 @@
+{# Temporary URL placeholders (profile_url, settings_url, logout_url) are used until backend route names are agreed. #}
+<header class="app-topbar">
+    <div class="app-topbar-inner d-flex align-items-center justify-content-between gap-2">
+        <!-- Left: Mobile Toggle & Breadcrumb -->
+        <div class="d-flex align-items-center gap-2 min-w-0">
+            <button
+                type="button"
+                class="btn app-sidebar-toggle d-lg-none"
+                id="sidebarToggleBtn"
+                aria-controls="appSidebar"
+                aria-expanded="false"
+                aria-label="Toggle navigation sidebar">
+                <i class="bi bi-list fs-5" aria-hidden="true"></i>
+            </button>
+
+            <nav aria-label="Breadcrumb" class="d-flex align-items-center gap-2 min-w-0">
+                <span class="app-breadcrumb-portal d-none d-sm-inline">{{ portal_label|default:'Student Portal' }}</span>
+                <i class="bi bi-chevron-right app-breadcrumb-sep d-none d-sm-inline" aria-hidden="true"></i>
+                <span class="app-breadcrumb-current text-truncate">{{ page_title|default:'Dashboard' }}</span>
+            </nav>
+        </div>
+
+        <!-- Right: Notifications & User Profile Dropdown -->
+        <div class="d-flex align-items-center gap-2 gap-sm-3 flex-shrink-0">
+            <div class="dropdown">
+                <button
+                    type="button"
+                    class="btn app-topbar-icon-btn position-relative"
+                    id="notificationsDropdown"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false"
+                    aria-label="Notifications">
+                    <i class="bi bi-bell fs-5" aria-hidden="true"></i>
+                    {% if unread_notifications_count %}
+                    <span class="app-notif-dot" aria-hidden="true"></span>
+                    <span class="visually-hidden">{{ unread_notifications_count }} unread notifications</span>
+                    {% endif %}
+                </button>
+                <div class="dropdown-menu dropdown-menu-end app-dropdown-menu shadow-sm" aria-labelledby="notificationsDropdown">
+                    <div class="dropdown-header d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold text-ink">Notifications</span>
+                        <span class="app-status-badge app-status-info">{{ unread_notifications_count|default:'0' }}</span>
+                    </div>
+                    <div class="dropdown-divider"></div>
+                    <div class="px-3 py-2 text-muted small">
+                        No notifications available.
+                    </div>
+                </div>
+            </div>
+
+            <span class="app-topbar-divider d-none d-sm-block" aria-hidden="true"></span>
+
+            <div class="dropdown">
+                <button
+                    type="button"
+                    class="btn app-topbar-user-btn d-flex align-items-center gap-2"
+                    id="userProfileDropdown"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false"
+                    aria-label="User profile menu">
+                    <span
+                        class="app-user-avatar d-inline-flex align-items-center justify-content-center"
+                        data-user-name="{% firstof request.user.get_full_name current_user_name request.user.username 'Account' %}"
+                        aria-hidden="true">
+                        {% if current_user_initials %}{{ current_user_initials }}{% elif request.user.first_name or request.user.last_name %}{{ request.user.first_name|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}{% else %}{% firstof request.user.username|slice:":2"|upper current_user_name|slice:":2"|upper 'AC' %}{% endif %}
+                    </span>
+                    <span class="d-none d-sm-flex flex-column text-start lh-sm">
+                        <span class="app-user-name">{% firstof request.user.get_full_name current_user_name request.user.username 'Account' %}</span>
+                        <span class="app-user-role">{% firstof current_user_role request.user.role 'Student' %}</span>
+                    </span>
+                    <i class="bi bi-chevron-down app-user-chevron d-none d-sm-inline" aria-hidden="true"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end app-dropdown-menu shadow-sm" aria-labelledby="userProfileDropdown">
+                    <li class="dropdown-header">
+                        <div class="fw-semibold text-ink">{% firstof request.user.get_full_name current_user_name request.user.username 'Account' %}</div>
+                        <small class="text-muted">{% firstof current_user_role request.user.role 'Student' %}</small>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <a class="dropdown-item d-flex align-items-center gap-2" href="{{ profile_url|default:'#' }}">
+                            <i class="bi bi-person" aria-hidden="true"></i>
+                            <span>Profile</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item d-flex align-items-center gap-2" href="{{ settings_url|default:'#' }}">
+                            <i class="bi bi-gear" aria-hidden="true"></i>
+                            <span>Settings</span>
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <a class="dropdown-item d-flex align-items-center gap-2 text-danger" href="{{ logout_url|default:'#' }}">
+                            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                            <span>Logout</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</header>

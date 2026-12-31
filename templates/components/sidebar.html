@@ -1,0 +1,122 @@
+{# Temporary URL placeholders are used until backend route names are agreed. #}
+<aside id="appSidebar" class="app-sidebar" aria-label="Sidebar navigation">
+    <!-- Brand Header (72px) -->
+    <div class="app-sidebar-brand">
+        <a class="app-brand d-flex align-items-center gap-3 mb-0" href="{{ brand_url|default:'#' }}">
+            <span class="app-brand-mark d-inline-flex align-items-center justify-content-center" aria-hidden="true">
+                <i class="bi bi-mortarboard-fill"></i>
+            </span>
+            <span class="d-flex flex-column lh-sm">
+                <span class="app-brand-title">AMU Student Clubs</span>
+                <span class="app-brand-subtitle">Arba Minch University</span>
+            </span>
+        </a>
+        <button
+            type="button"
+            class="btn app-sidebar-close d-lg-none"
+            id="sidebarCloseBtn"
+            aria-label="Close navigation sidebar">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+    </div>
+
+    <nav class="app-sidebar-nav" aria-label="Main navigation">
+        <!-- Workspace Section -->
+        <div class="app-nav-section">
+            <div class="app-nav-heading">Workspace</div>
+            <ul class="nav flex-column gap-1">
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link {% if active_page == 'dashboard' %}active{% endif %}"
+                       href="{{ dashboard_url|default:'#' }}"
+                       {% if active_page == 'dashboard' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-grid" aria-hidden="true"></i>
+                        <span>Dashboard</span>
+                        {% if active_page == 'dashboard' %}<span class="app-nav-dot ms-auto" aria-hidden="true"></span>{% endif %}
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link {% if active_page == 'clubs' %}active{% endif %}"
+                       href="{{ clubs_url|default:'#' }}"
+                       {% if active_page == 'clubs' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-compass" aria-hidden="true"></i>
+                        <span>Discover Clubs</span>
+                        {% if active_page == 'clubs' %}<span class="app-nav-dot ms-auto" aria-hidden="true"></span>{% endif %}
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link {% if active_page == 'memberships' %}active{% endif %}"
+                       href="{{ memberships_url|default:'#' }}"
+                       {% if active_page == 'memberships' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-people" aria-hidden="true"></i>
+                        <span>My Memberships</span>
+                        {% if active_page == 'memberships' %}<span class="app-nav-dot ms-auto" aria-hidden="true"></span>{% endif %}
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link {% if active_page == 'applications' %}active{% endif %}"
+                       href="{{ applications_url|default:'#' }}"
+                       {% if active_page == 'applications' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                        <span>Applications</span>
+                        {% if active_page == 'applications' %}<span class="app-nav-dot ms-auto" aria-hidden="true"></span>{% endif %}
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link {% if active_page == 'events' %}active{% endif %}"
+                       href="{{ events_url|default:'#' }}"
+                       {% if active_page == 'events' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                        <span>Events</span>
+                        {% if active_page == 'events' %}<span class="app-nav-dot ms-auto" aria-hidden="true"></span>{% endif %}
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link {% if active_page == 'announcements' %}active{% endif %}"
+                       href="{{ announcements_url|default:'#' }}"
+                       {% if active_page == 'announcements' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-megaphone" aria-hidden="true"></i>
+                        <span>Announcements</span>
+                        {% if active_page == 'announcements' %}<span class="app-nav-dot ms-auto" aria-hidden="true"></span>{% endif %}
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Account Section -->
+        <div class="app-nav-section mt-4">
+            <div class="app-nav-heading">Account</div>
+            <ul class="nav flex-column gap-1">
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link {% if active_page == 'profile' %}active{% endif %}"
+                       href="{{ profile_url|default:'#' }}"
+                       {% if active_page == 'profile' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-person" aria-hidden="true"></i>
+                        <span>Profile</span>
+                        {% if active_page == 'profile' %}<span class="app-nav-dot ms-auto" aria-hidden="true"></span>{% endif %}
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link {% if active_page == 'settings' %}active{% endif %}"
+                       href="{{ settings_url|default:'#' }}"
+                       {% if active_page == 'settings' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-gear" aria-hidden="true"></i>
+                        <span>Settings</span>
+                        {% if active_page == 'settings' %}<span class="app-nav-dot ms-auto" aria-hidden="true"></span>{% endif %}
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link"
+                       href="{{ logout_url|default:'#' }}">
+                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                        <span>Logout</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="app-sidebar-footer">
+        Arba Minch University
+    </div>
+</aside>
+<div id="sidebarBackdrop" class="app-sidebar-backdrop" aria-hidden="true"></div>
