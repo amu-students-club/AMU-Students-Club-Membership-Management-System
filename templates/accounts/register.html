@@ -1,0 +1,308 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Create Account | AMU Students Club Membership Management System{% endblock %}
+
+{% block layout %}
+<div class="auth-split">
+    {# Left Panel: Full-Height Campus Image & Branding #}
+    <aside class="auth-media-panel d-none d-lg-flex flex-column justify-content-between" aria-label="University overview">
+        <img
+            src="{% static 'images/amu-campus.webp' %}"
+            alt="Arba Minch University students working together outdoors"
+            class="auth-media-img">
+        <div class="auth-media-overlay" aria-hidden="true"></div>
+
+        <div class="auth-media-content">
+            <div class="app-brand d-flex align-items-center gap-3">
+                <span class="app-brand-mark d-inline-flex align-items-center justify-content-center" aria-hidden="true">
+                    <i class="bi bi-mortarboard-fill"></i>
+                </span>
+                <span class="d-flex flex-column lh-sm">
+                    <span class="app-brand-title">AMU Student Clubs</span>
+                    <span class="app-brand-subtitle">Arba Minch University</span>
+                </span>
+            </div>
+        </div>
+
+        <div class="auth-media-content auth-media-copy">
+            <p class="auth-media-eyebrow mb-2">Arba Minch University</p>
+            <h2 class="auth-media-heading mb-3">Find your community on campus.</h2>
+            <p class="auth-media-text mb-0">
+                Discover clubs, take part in activities, and make the most of student life.
+            </p>
+        </div>
+    </aside>
+
+    {# Right Panel: Registration Form #}
+    <main id="main-content" class="auth-form-panel" tabindex="-1">
+        <div class="auth-form-box">
+            {# Mobile/Tablet Compact Brand Header #}
+            <div class="auth-mobile-brand d-lg-none mb-4">
+                <div class="app-brand d-flex align-items-center gap-3">
+                    <span class="app-brand-mark d-inline-flex align-items-center justify-content-center" aria-hidden="true">
+                        <i class="bi bi-mortarboard-fill"></i>
+                    </span>
+                    <span class="d-flex flex-column lh-sm">
+                        <span class="app-brand-title">AMU Student Clubs</span>
+                        <span class="app-brand-subtitle">Arba Minch University</span>
+                    </span>
+                </div>
+            </div>
+
+            {# Temporary URL placeholders until backend route names are confirmed #}
+            <a href="{{ dashboard_url|default:'#' }}" class="app-link-inline mb-2">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                <span>Back to demo dashboard</span>
+            </a>
+
+            <h1 class="page-title mb-2">Create account</h1>
+            <p class="text-muted mb-4">Register your AMU student profile to join campus clubs.</p>
+
+            {% if messages %}
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }} mb-3" role="alert">
+                    {{ message }}
+                </div>
+                {% endfor %}
+            {% endif %}
+
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger mb-3" role="alert">
+                {% for error in form.non_field_errors %}
+                    <div>{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <form method="post" action="{{ form_action|default:'' }}" enctype="multipart/form-data" data-register-form>
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label for="id_full_name" class="form-label fw-medium">Full name</label>
+                    <input
+                        type="text"
+                        class="form-control app-form-control {% if form.full_name.errors %}is-invalid{% endif %}"
+                        id="id_full_name"
+                        name="full_name"
+                        value="{{ form.full_name.value|default:'' }}"
+                        minlength="3"
+                        maxlength="150"
+                        autocomplete="name"
+                        {% if form.full_name.errors %}aria-describedby="id_full_name_error" aria-invalid="true"{% endif %}
+                        required>
+                    {% if form.full_name.errors %}
+                    <div id="id_full_name_error" class="invalid-feedback d-block">
+                        {% for error in form.full_name.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_university_id" class="form-label fw-medium">University ID</label>
+                    <input
+                        type="text"
+                        class="form-control app-form-control {% if form.university_id.errors %}is-invalid{% endif %}"
+                        id="id_university_id"
+                        name="university_id"
+                        value="{{ form.university_id.value|default:'' }}"
+                        pattern="^[A-Z]{3}/\d{4}/\d{2}$"
+                        title="Use 3 uppercase letters, 4 digits, and 2 digits (e.g., NSR/1879/17)."
+                        placeholder="NSR/1879/17"
+                        autocomplete="off"
+                        aria-describedby="id_university_id_help{% if form.university_id.errors %} id_university_id_error{% endif %}"
+                        {% if form.university_id.errors %}aria-invalid="true"{% endif %}
+                        required>
+                    <div id="id_university_id_help" class="form-text">
+                        Format: <code>NSR/1879/17</code> (3 uppercase letters, 4 digits, 2 digits).
+                    </div>
+                    {% if form.university_id.errors %}
+                    <div id="id_university_id_error" class="invalid-feedback d-block">
+                        {% for error in form.university_id.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_email" class="form-label fw-medium">University email</label>
+                    <input
+                        type="email"
+                        class="form-control app-form-control {% if form.email.errors %}is-invalid{% endif %}"
+                        id="id_email"
+                        name="email"
+                        value="{{ form.email.value|default:'' }}"
+                        autocomplete="email"
+                        {% if form.email.errors %}aria-describedby="id_email_error" aria-invalid="true"{% endif %}
+                        required>
+                    {% if form.email.errors %}
+                    <div id="id_email_error" class="invalid-feedback d-block">
+                        {% for error in form.email.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-12 col-sm-6">
+                        <label for="id_department" class="form-label fw-medium">Department</label>
+                        <input
+                            type="text"
+                            class="form-control app-form-control {% if form.department.errors %}is-invalid{% endif %}"
+                            id="id_department"
+                            name="department"
+                            value="{{ form.department.value|default:'' }}"
+                            maxlength="150"
+                            autocomplete="organization-title"
+                            {% if form.department.errors %}aria-describedby="id_department_error" aria-invalid="true"{% endif %}
+                            required>
+                        {% if form.department.errors %}
+                        <div id="id_department_error" class="invalid-feedback d-block">
+                            {% for error in form.department.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-12 col-sm-6">
+                        <label for="id_study_year" class="form-label fw-medium">Study year</label>
+                        <select
+                            class="form-select app-form-control {% if form.study_year.errors %}is-invalid{% endif %}"
+                            id="id_study_year"
+                            name="study_year"
+                            {% if form.study_year.errors %}aria-describedby="id_study_year_error" aria-invalid="true"{% endif %}
+                            required>
+                            <option value="" disabled {% if not form.study_year.value %}selected{% endif %}>Select your study year</option>
+                            <option value="1" {% if form.study_year.value|stringformat:'s' == '1' %}selected{% endif %}>Year 1</option>
+                            <option value="2" {% if form.study_year.value|stringformat:'s' == '2' %}selected{% endif %}>Year 2</option>
+                            <option value="3" {% if form.study_year.value|stringformat:'s' == '3' %}selected{% endif %}>Year 3</option>
+                            <option value="4" {% if form.study_year.value|stringformat:'s' == '4' %}selected{% endif %}>Year 4</option>
+                            <option value="5" {% if form.study_year.value|stringformat:'s' == '5' %}selected{% endif %}>Year 5</option>
+                            <option value="6" {% if form.study_year.value|stringformat:'s' == '6' %}selected{% endif %}>Year 6</option>
+                            <option value="7" {% if form.study_year.value|stringformat:'s' == '7' %}selected{% endif %}>Year 7</option>
+                        </select>
+                        {% if form.study_year.errors %}
+                        <div id="id_study_year_error" class="invalid-feedback d-block">
+                            {% for error in form.study_year.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_password" class="form-label fw-medium">Password</label>
+                    <div class="auth-password-wrap">
+                        <input
+                            type="password"
+                            class="form-control app-form-control auth-password-input {% if form.password.errors %}is-invalid{% endif %}"
+                            id="id_password"
+                            name="password"
+                            minlength="8"
+                            autocomplete="new-password"
+                            aria-describedby="id_password_help{% if form.password.errors %} id_password_error{% endif %}"
+                            {% if form.password.errors %}aria-invalid="true"{% endif %}
+                            required>
+                        <button
+                            type="button"
+                            class="btn auth-password-toggle"
+                            data-password-toggle="id_password"
+                            aria-label="Show password"
+                            aria-pressed="false">
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div id="id_password_help" class="form-text">Minimum 8 characters.</div>
+                    {% if form.password.errors %}
+                    <div id="id_password_error" class="invalid-feedback d-block">
+                        {% for error in form.password.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_confirm" class="form-label fw-medium">Confirm password</label>
+                    <div class="auth-password-wrap">
+                        <input
+                            type="password"
+                            class="form-control app-form-control auth-password-input {% if form.confirm.errors %}is-invalid{% endif %}"
+                            id="id_confirm"
+                            name="confirm"
+                            minlength="8"
+                            autocomplete="new-password"
+                            aria-describedby="id_confirm_match_error{% if form.confirm.errors %} id_confirm_error{% endif %}"
+                            {% if form.confirm.errors %}aria-invalid="true"{% endif %}
+                            required>
+                        <button
+                            type="button"
+                            class="btn auth-password-toggle"
+                            data-password-toggle="id_confirm"
+                            aria-label="Show password"
+                            aria-pressed="false">
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div id="id_confirm_match_error" class="invalid-feedback d-none" aria-live="polite">
+                        Passwords must match.
+                    </div>
+                    {% if form.confirm.errors %}
+                    <div id="id_confirm_error" class="invalid-feedback d-block">
+                        {% for error in form.confirm.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_id_photo" class="form-label fw-medium">Student ID photo</label>
+                    <input
+                        type="file"
+                        class="form-control app-form-control {% if form.id_photo.errors %}is-invalid{% endif %}"
+                        id="id_id_photo"
+                        name="id_photo"
+                        accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                        data-max-size-bytes="2097152"
+                        aria-describedby="id_id_photo_help id_id_photo_client_error{% if form.id_photo.errors %} id_id_photo_error{% endif %}"
+                        {% if form.id_photo.errors %}aria-invalid="true"{% endif %}
+                        required>
+                    <div id="id_id_photo_help" class="form-text">
+                        Used for student identity verification. Accepted formats: JPG, PNG (max 2 MB).
+                    </div>
+                    <div id="id_id_photo_client_error" class="invalid-feedback d-none" aria-live="polite"></div>
+                    {% if form.id_photo.errors %}
+                    <div id="id_id_photo_error" class="invalid-feedback d-block">
+                        {% for error in form.id_photo.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-4">
+                    <div class="form-check mb-0 d-flex align-items-start gap-2">
+                        <input
+                            class="form-check-input mt-1 {% if form.consent.errors %}is-invalid{% endif %}"
+                            type="checkbox"
+                            id="id_consent"
+                            name="consent"
+                            {% if form.consent.value %}checked{% endif %}
+                            {% if form.consent.errors %}aria-describedby="id_consent_error" aria-invalid="true"{% endif %}
+                            required>
+                        <label class="form-check-label" for="id_consent">
+                            I have read and accept the <a href="{{ privacy_notice_url|default:'#' }}">student privacy notice</a>.
+                        </label>
+                    </div>
+                    {% if form.consent.errors %}
+                    <div id="id_consent_error" class="invalid-feedback d-block">
+                        {% for error in form.consent.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <button type="submit" class="btn-app-primary w-100 mb-3">
+                    Create account
+                </button>
+
+                <div>
+                    <a href="{{ login_url|default:'#' }}" class="app-link-inline">
+                        Back to sign in
+                    </a>
+                </div>
+            </form>
+        </div>
+    </main>
+</div>
+{% endblock %}
