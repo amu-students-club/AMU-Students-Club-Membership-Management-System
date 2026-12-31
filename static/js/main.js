@@ -12,6 +12,38 @@ const App = {
     init() {
         this.initMobileSidebar();
         this.initUserInitials();
+        this.initPasswordToggles();
+    },
+
+    /**
+     * Toggle password field visibility for buttons with [data-password-toggle].
+     */
+    initPasswordToggles() {
+        const toggleButtons = document.querySelectorAll('[data-password-toggle]');
+        if (!toggleButtons.length) {
+            return;
+        }
+
+        toggleButtons.forEach((button) => {
+            const targetId = button.getAttribute('data-password-toggle');
+            const input = targetId ? document.getElementById(targetId) : null;
+            if (!input) {
+                return;
+            }
+
+            button.addEventListener('click', () => {
+                const isHidden = input.type === 'password';
+                input.type = isHidden ? 'text' : 'password';
+                button.setAttribute('aria-pressed', String(isHidden));
+                button.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+
+                const icon = button.querySelector('i');
+                if (icon) {
+                    icon.classList.toggle('bi-eye', !isHidden);
+                    icon.classList.toggle('bi-eye-slash', isHidden);
+                }
+            });
+        });
     },
 
     /**

@@ -1,0 +1,154 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Sign In | AMU Students Club Membership Management System{% endblock %}
+
+{% block layout %}
+<div class="auth-split">
+    {# Left Panel: Full-Height Campus Image & Branding #}
+    <aside class="auth-media-panel d-none d-lg-flex flex-column justify-content-between" aria-label="University overview">
+        <img
+            src="{% static 'images/amu-campus.webp' %}"
+            alt="Arba Minch University students working together outdoors"
+            class="auth-media-img">
+        <div class="auth-media-overlay" aria-hidden="true"></div>
+
+        <div class="auth-media-content">
+            <div class="app-brand d-flex align-items-center gap-3">
+                <span class="app-brand-mark d-inline-flex align-items-center justify-content-center" aria-hidden="true">
+                    <i class="bi bi-mortarboard-fill"></i>
+                </span>
+                <span class="d-flex flex-column lh-sm">
+                    <span class="app-brand-title">AMU Student Clubs</span>
+                    <span class="app-brand-subtitle">Arba Minch University</span>
+                </span>
+            </div>
+        </div>
+
+        <div class="auth-media-content auth-media-copy">
+            <p class="auth-media-eyebrow mb-2">Arba Minch University</p>
+            <h2 class="auth-media-heading mb-3">Find your community on campus.</h2>
+            <p class="auth-media-text mb-0">
+                Discover clubs, take part in activities, and make the most of student life.
+            </p>
+        </div>
+    </aside>
+
+    {# Right Panel: Sign-In Form #}
+    <main id="main-content" class="auth-form-panel" tabindex="-1">
+        <div class="auth-form-box">
+            {# Mobile/Tablet Compact Brand Header #}
+            <div class="auth-mobile-brand d-lg-none mb-4">
+                <div class="app-brand d-flex align-items-center gap-3">
+                    <span class="app-brand-mark d-inline-flex align-items-center justify-content-center" aria-hidden="true">
+                        <i class="bi bi-mortarboard-fill"></i>
+                    </span>
+                    <span class="d-flex flex-column lh-sm">
+                        <span class="app-brand-title">AMU Student Clubs</span>
+                        <span class="app-brand-subtitle">Arba Minch University</span>
+                    </span>
+                </div>
+            </div>
+
+            {# Temporary URL placeholders until backend route names are confirmed #}
+            <a href="{{ dashboard_url|default:'#' }}" class="app-link-inline mb-2">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                <span>Back to demo dashboard</span>
+            </a>
+
+            <h1 class="page-title mb-2">Sign in</h1>
+            <p class="text-muted mb-4">Explore the AMU student portal. Use sample credentials; this demo does not authenticate accounts.</p>
+
+            {% if messages %}
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }} mb-3" role="alert">
+                    {{ message }}
+                </div>
+                {% endfor %}
+            {% endif %}
+
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger mb-3" role="alert">
+                {% for error in form.non_field_errors %}
+                    <div>{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <form method="post" action="{{ form_action|default:'' }}">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label for="id_identifier" class="form-label fw-medium">University email or student ID</label>
+                    <input
+                        type="text"
+                        class="form-control app-form-control {% if form.identifier.errors %}is-invalid{% endif %}"
+                        id="id_identifier"
+                        name="identifier"
+                        value="{{ form.identifier.value|default:'' }}"
+                        autocomplete="username"
+                        {% if form.identifier.errors %}aria-describedby="id_identifier_error" aria-invalid="true"{% endif %}
+                        required>
+                    {% if form.identifier.errors %}
+                    <div id="id_identifier_error" class="invalid-feedback d-block">
+                        {% for error in form.identifier.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_password" class="form-label fw-medium">Password</label>
+                    <div class="auth-password-wrap">
+                        <input
+                            type="password"
+                            class="form-control app-form-control auth-password-input {% if form.password.errors %}is-invalid{% endif %}"
+                            id="id_password"
+                            name="password"
+                            autocomplete="current-password"
+                            {% if form.password.errors %}aria-describedby="id_password_error" aria-invalid="true"{% endif %}
+                            required>
+                        <button
+                            type="button"
+                            class="btn auth-password-toggle"
+                            data-password-toggle="id_password"
+                            aria-label="Show password"
+                            aria-pressed="false">
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    {% if form.password.errors %}
+                    <div id="id_password_error" class="invalid-feedback d-block">
+                        {% for error in form.password.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                    <div class="form-check mb-0 d-flex align-items-center gap-2">
+                        <input
+                            class="form-check-input mt-0"
+                            type="checkbox"
+                            id="id_remember_me"
+                            name="remember_me"
+                            {% if form.remember_me.value %}checked{% endif %}>
+                        <label class="form-check-label" for="id_remember_me">
+                            Remember my ID in this demo
+                        </label>
+                    </div>
+                    <a href="{{ forgot_password_url|default:'#' }}" class="app-link-inline">Forgot password?</a>
+                </div>
+
+                <button type="submit" class="btn-app-primary w-100 mb-3">
+                    Sign in
+                </button>
+
+                <div>
+                    <a href="{{ register_url|default:'#' }}" class="app-link-inline">
+                        New student? Create an account
+                    </a>
+                </div>
+            </form>
+        </div>
+    </main>
+</div>
+{% endblock %}
