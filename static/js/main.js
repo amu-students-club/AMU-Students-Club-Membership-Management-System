@@ -13,6 +13,128 @@ const App = {
         this.initMobileSidebar();
         this.initUserInitials();
         this.initPasswordToggles();
+        this.initPasswordMatch();
+        this.initIdPhotoValidation();
+    },
+
+    /**
+     * Validate password confirmation on registration forms.
+     */
+    initPasswordMatch() {
+        const form = document.querySelector('form[data-register-form]');
+        if (!form) {
+            return;
+        }
+
+        const password = document.getElementById('id_password');
+        const confirm = document.getElementById('id_confirm');
+        const matchError = document.getElementById('id_confirm_match_error');
+
+        if (!password || !confirm) {
+            return;
+        }
+
+        const checkMatch = (showWhenEmpty = false) => {
+            const val1 = password.value;
+            const val2 = confirm.value;
+            const hasMismatch = (val2.length > 0 || showWhenEmpty) && val1 !== val2;
+
+            if (hasMismatch) {
+                confirm.setCustomValidity('Passwords must match.');
+                confirm.classList.add('is-invalid');
+                confirm.setAttribute('aria-invalid', 'true');
+                if (matchError) {
+                    matchError.classList.remove('d-none');
+                    matchError.classList.add('d-block');
+                }
+                return false;
+            }
+
+            confirm.setCustomValidity('');
+            confirm.classList.remove('is-invalid');
+            confirm.removeAttribute('aria-invalid');
+            if (matchError) {
+                matchError.classList.remove('d-block');
+                matchError.classList.add('d-none');
+            }
+            return true;
+        };
+
+        password.addEventListener('input', () => {
+            if (confirm.value.length > 0) {
+                checkMatch(false);
+            }
+        });
+
+        confirm.addEventListener('input', () => checkMatch(false));
+
+        form.addEventListener('submit', (event) => {
+            if (!checkMatch(true)) {
+                event.preventDefault();
+                confirm.focus();
+            }
+        });
+    },
+
+    /**
+     * Provide client-side file type and size feedback for student ID photo uploads.
+     */
+    initIdPhotoValidation() {
+        const fileInput = document.getElementById('id_id_photo');
+        const errorBox = document.getElementById('id_id_photo_client_error');
+
+        if (!fileInput) {
+            return;
+        }
+
+        const maxBytes = Number(fileInput.getAttribute('data-max-size-bytes')) || 2 * 1024 * 1024;
+        const allowedMimeTypes = ['image/jpeg', 'image/png'];
+        const allowedExtensions = ['.jpg', '.jpeg', '.png'];
+
+        const setFileError = (message) => {
+            fileInput.setCustomValidity(message || '');
+            if (message) {
+                fileInput.classList.add('is-invalid');
+                fileInput.setAttribute('aria-invalid', 'true');
+                if (errorBox) {
+                    errorBox.textContent = message;
+                    errorBox.classList.remove('d-none');
+                    errorBox.classList.add('d-block');
+                }
+            } else {
+                fileInput.classList.remove('is-invalid');
+                fileInput.removeAttribute('aria-invalid');
+                if (errorBox) {
+                    errorBox.textContent = '';
+                    errorBox.classList.remove('d-block');
+                    errorBox.classList.add('d-none');
+                }
+            }
+        };
+
+        fileInput.addEventListener('change', () => {
+            const file = fileInput.files && fileInput.files[0];
+            if (!file) {
+                setFileError('');
+                return;
+            }
+
+            const lowerName = file.name.toLowerCase();
+            const validExtension = allowedExtensions.some((ext) => lowerName.endsWith(ext));
+            const validMime = !file.type || allowedMimeTypes.includes(file.type);
+
+            if (!validExtension || !validMime) {
+                setFileError('Please select a JPG or PNG image file.');
+                return;
+            }
+
+            if (file.size > maxBytes) {
+                setFileError('The selected file exceeds the 2 MB maximum size limit.');
+                return;
+            }
+
+            setFileError('');
+        });
     },
 
     /**
