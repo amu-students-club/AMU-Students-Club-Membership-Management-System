@@ -970,6 +970,24 @@ a:hover {
     gap: 0.5rem;
 }
 
+/* Club Directory Search Bar */
+.club-search-wrap {
+    position: relative;
+}
+
+.club-search-icon {
+    position: absolute;
+    top: 50%;
+    left: 0.875rem;
+    transform: translateY(-50%);
+    color: var(--color-muted);
+    pointer-events: none;
+}
+
+.club-search-input {
+    padding-left: 2.5rem;
+}
+
 /* ==========================================================================
    Authentication Split Layout (Login & Account Pages)
    ========================================================================== */
