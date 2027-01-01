@@ -1,0 +1,211 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Events | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{# Temporary URL placeholders (clubs_url, event.detail_url) are used until backend route names are agreed. #}
+
+<div class="dashboard-page-header">
+    <div>
+        <h1 class="page-title mb-1">Events</h1>
+        <p class="text-muted mb-0">
+            Browse upcoming and past activities hosted by student clubs across Arba Minch University.
+        </p>
+    </div>
+    <div class="app-date-pill">
+        <i class="bi bi-calendar-event" aria-hidden="true"></i>
+        <span>
+            {{ upcoming_events|length }} upcoming {% if upcoming_events|length == 1 %}event{% else %}events{% endif %}
+        </span>
+    </div>
+</div>
+
+{# Upcoming Events Section #}
+<section class="mb-5" aria-labelledby="upcoming-events-heading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 id="upcoming-events-heading" class="h5 mb-0">Upcoming Events</h2>
+    </div>
+
+    <div class="row g-3 g-lg-4">
+        {% for event in upcoming_events %}
+        <div class="col-12 col-md-6">
+            <article class="surface-card p-4 h-100 d-flex flex-column justify-content-between gap-3">
+                <div>
+                    {# Club Header & Event Status #}
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                        <div class="d-flex align-items-center gap-2 min-w-0">
+                            <div class="membership-logo-sm">
+                                {% if event.club and event.club.logo %}
+                                <img src="{{ event.club.logo.url }}" alt="{% firstof event.club.name event.club 'Club' %} logo" loading="lazy">
+                                {% else %}
+                                <div class="membership-logo-sm-fallback" role="img" aria-label="{% firstof event.club.name event.club 'Club' %} logo">
+                                    <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+                                </div>
+                                {% endif %}
+                            </div>
+                            {% if event.club %}
+                            <span class="small fw-semibold text-ink text-truncate">{{ event.club.name|default:event.club }}</span>
+                            {% endif %}
+                        </div>
+
+                        {% if event.status %}
+                        <span class="app-status-badge app-status-info flex-shrink-0">
+                            {% firstof event.get_status_display event.status %}
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    {# Date Tile & Event Title #}
+                    <div class="d-flex align-items-start gap-3 mb-3">
+                        <span class="date-tile" aria-hidden="true">
+                            <span class="date-tile-month">{% if event.date %}{{ event.date|date:"M" }}{% else %}--{% endif %}</span>
+                            <span class="date-tile-day">{% if event.date %}{{ event.date|date:"j" }}{% else %}--{% endif %}</span>
+                        </span>
+                        <div class="min-w-0 flex-grow-1">
+                            <h3 class="h6 mb-1">{% firstof event.title event.name 'Untitled Event' %}</h3>
+                            <div class="d-flex flex-wrap align-items-center gap-3 text-muted small">
+                                {% if event.date %}
+                                <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ event.date|date:"M j, Y" }}</span>
+                                {% endif %}
+                                {% if event.time %}
+                                <span><i class="bi bi-clock me-1" aria-hidden="true"></i>{% if event.time|time:"g:i A" %}{{ event.time|time:"g:i A" }}{% else %}{{ event.time }}{% endif %}</span>
+                                {% elif event.start_time %}
+                                <span><i class="bi bi-clock me-1" aria-hidden="true"></i>{% if event.start_time|time:"g:i A" %}{{ event.start_time|time:"g:i A" }}{% else %}{{ event.start_time }}{% endif %}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if event.short_description %}
+                    <p class="text-muted small mb-2">{{ event.short_description|truncatewords:24 }}</p>
+                    {% elif event.description %}
+                    <p class="text-muted small mb-2">{{ event.description|truncatewords:24 }}</p>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
+                    {% if event.location %}
+                    <span class="text-muted small min-w-0 text-break">
+                        <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ event.location }}
+                    </span>
+                    {% else %}
+                    <span class="text-muted small">Location to be announced</span>
+                    {% endif %}
+
+                    {% if event.detail_url %}
+                    <a href="{{ event.detail_url }}" class="app-link-inline">
+                        <span>View Details</span>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </a>
+                    {% endif %}
+                </div>
+            </article>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="surface-card empty-state">
+                <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                    <i class="bi bi-calendar-x"></i>
+                </span>
+                <h3 class="h6 mb-0">No upcoming events scheduled</h3>
+                <p class="text-muted small mb-2">Explore student clubs to see their programs and future campus activities.</p>
+                <a href="{{ clubs_url|default:'#' }}" class="btn-app-secondary">Discover Clubs</a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+{# Past Events Section #}
+<section aria-labelledby="past-events-heading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 id="past-events-heading" class="h5 mb-0">Past Events</h2>
+    </div>
+
+    <div class="row g-3 g-lg-4">
+        {% for event in past_events %}
+        <div class="col-12 col-md-6">
+            <article class="surface-card event-card-past p-4 h-100 d-flex flex-column justify-content-between gap-3">
+                <div>
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                        <div class="d-flex align-items-center gap-2 min-w-0">
+                            <div class="membership-logo-sm">
+                                {% if event.club and event.club.logo %}
+                                <img src="{{ event.club.logo.url }}" alt="{% firstof event.club.name event.club 'Club' %} logo" loading="lazy">
+                                {% else %}
+                                <div class="membership-logo-sm-fallback" role="img" aria-label="{% firstof event.club.name event.club 'Club' %} logo">
+                                    <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+                                </div>
+                                {% endif %}
+                            </div>
+                            {% if event.club %}
+                            <span class="small fw-semibold text-ink text-truncate">{{ event.club.name|default:event.club }}</span>
+                            {% endif %}
+                        </div>
+
+                        {% if event.status %}
+                        <span class="app-status-badge app-status-info flex-shrink-0">
+                            {% firstof event.get_status_display event.status %}
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex align-items-start gap-3 mb-3">
+                        <span class="date-tile date-tile-muted" aria-hidden="true">
+                            <span class="date-tile-month">{% if event.date %}{{ event.date|date:"M" }}{% else %}--{% endif %}</span>
+                            <span class="date-tile-day">{% if event.date %}{{ event.date|date:"j" }}{% else %}--{% endif %}</span>
+                        </span>
+                        <div class="min-w-0 flex-grow-1">
+                            <h3 class="h6 mb-1">{% firstof event.title event.name 'Untitled Event' %}</h3>
+                            <div class="d-flex flex-wrap align-items-center gap-3 text-muted small">
+                                {% if event.date %}
+                                <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ event.date|date:"M j, Y" }}</span>
+                                {% endif %}
+                                {% if event.time %}
+                                <span><i class="bi bi-clock me-1" aria-hidden="true"></i>{% if event.time|time:"g:i A" %}{{ event.time|time:"g:i A" }}{% else %}{{ event.time }}{% endif %}</span>
+                                {% elif event.start_time %}
+                                <span><i class="bi bi-clock me-1" aria-hidden="true"></i>{% if event.start_time|time:"g:i A" %}{{ event.start_time|time:"g:i A" }}{% else %}{{ event.start_time }}{% endif %}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if event.short_description %}
+                    <p class="text-muted small mb-2">{{ event.short_description|truncatewords:24 }}</p>
+                    {% elif event.description %}
+                    <p class="text-muted small mb-2">{{ event.description|truncatewords:24 }}</p>
+                    {% endif %}
+                </div>
+
+                {% if event.location or event.detail_url %}
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
+                    {% if event.location %}
+                    <span class="text-muted small min-w-0 text-break">
+                        <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ event.location }}
+                    </span>
+                    {% endif %}
+
+                    {% if event.detail_url %}
+                    <a href="{{ event.detail_url }}" class="app-link-inline">
+                        <span>View Details</span>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </article>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="surface-card empty-state">
+                <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                    <i class="bi bi-clock-history"></i>
+                </span>
+                <h3 class="h6 mb-0">No past events recorded</h3>
+                <p class="text-muted small mb-0">Completed club events will appear here for reference.</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

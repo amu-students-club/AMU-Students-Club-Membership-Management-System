@@ -1503,6 +1503,16 @@ a:hover {
     padding: 0.625rem 0.875rem;
 }
 
+/* Past Events Subtle Distinction */
+.event-card-past {
+    background-color: #FAF7F2;
+}
+
+.date-tile-muted {
+    background-color: var(--color-blue-50);
+    color: var(--color-slate-blue);
+}
+
 /* Reduced Motion Support */
 @media (prefers-reduced-motion: reduce) {
     *,
