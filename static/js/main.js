@@ -26,6 +26,207 @@ const App = {
         this.initClubForm();
         this.initClubOfficers();
         this.initManagePrograms();
+        this.initLibraryManagement();
+    },
+
+    /**
+     * Filter club library books and loans with live result counts,
+     * and safely populate the Return / Mark Lost confirmation modal.
+     */
+    initLibraryManagement() {
+        const bookSearch = document.querySelector('[data-library-books-search]');
+        const bookClearBtns = document.querySelectorAll('[data-library-books-clear]');
+        const bookItems = Array.from(document.querySelectorAll('[data-library-book-item]'));
+        const bookNoResults = document.getElementById('libraryBooksNoResults');
+        const bookCountEl = document.getElementById('libraryBooksResultCount');
+
+        if (bookSearch && bookItems.length) {
+            const filterBooks = () => {
+                const query = bookSearch.value.trim().toLowerCase();
+                const total = bookItems.length;
+                let visibleCount = 0;
+
+                bookItems.forEach((item) => {
+                    const title = (item.getAttribute('data-book-title') || '').toLowerCase();
+                    const author = (item.getAttribute('data-book-author') || '').toLowerCase();
+                    const visible = !query || title.includes(query) || author.includes(query);
+
+                    item.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+                });
+
+                if (bookCountEl) {
+                    const noun = total === 1 ? 'book' : 'books';
+                    bookCountEl.textContent = visibleCount === total
+                        ? `Showing ${total} ${noun}`
+                        : `Showing ${visibleCount} of ${total} ${noun}`;
+                }
+
+                if (bookNoResults) {
+                    bookNoResults.classList.toggle('d-none', !(bookItems.length > 0 && visibleCount === 0));
+                }
+            };
+
+            filterBooks();
+            bookSearch.addEventListener('input', filterBooks);
+
+            bookClearBtns.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    bookSearch.value = '';
+                    filterBooks();
+                    bookSearch.focus();
+                });
+            });
+        }
+
+        const loanSearch = document.querySelector('[data-library-loans-search]');
+        const loanClearBtns = document.querySelectorAll('[data-library-loans-clear]');
+        const loanItems = Array.from(document.querySelectorAll('[data-library-loan-item]'));
+        const loanNoResults = document.getElementById('libraryLoansNoResults');
+        const loanCountEl = document.getElementById('libraryLoansResultCount');
+
+        if (loanSearch && loanItems.length) {
+            const filterLoans = () => {
+                const query = loanSearch.value.trim().toLowerCase();
+                const total = loanItems.length;
+                let visibleCount = 0;
+
+                loanItems.forEach((item) => {
+                    const borrower = (item.getAttribute('data-loan-borrower') || '').toLowerCase();
+                    const book = (item.getAttribute('data-loan-book') || '').toLowerCase();
+                    const visible = !query || borrower.includes(query) || book.includes(query);
+
+                    item.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+                });
+
+                if (loanCountEl) {
+                    const noun = total === 1 ? 'loan' : 'loans';
+                    loanCountEl.textContent = visibleCount === total
+                        ? `Showing ${total} ${noun}`
+                        : `Showing ${visibleCount} of ${total} ${noun}`;
+                }
+
+                if (loanNoResults) {
+                    loanNoResults.classList.toggle('d-none', !(loanItems.length > 0 && visibleCount === 0));
+                }
+            };
+
+            filterLoans();
+            loanSearch.addEventListener('input', filterLoans);
+
+            loanClearBtns.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    loanSearch.value = '';
+                    filterLoans();
+                    loanSearch.focus();
+                });
+            });
+        }
+
+        const actionModal = document.getElementById('libraryLoanActionModal');
+        const actionForm = document.getElementById('libraryLoanActionForm');
+        const actionTitleEl = document.getElementById('libraryLoanActionModalLabel');
+        const actionMsgEl = document.getElementById('libraryLoanActionMessage');
+        const actionNoteEl = document.getElementById('libraryLoanActionNote');
+        const actionSubmitBtn = document.getElementById('libraryLoanActionSubmit');
+        const actionButtons = document.querySelectorAll('[data-loan-action-btn]');
+
+        const isValidSameOriginUrl = (rawUrl) => {
+            if (!rawUrl) {
+                return false;
+            }
+            const trimmed = rawUrl.trim();
+            if (!trimmed || trimmed === '#' || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+                return false;
+            }
+            try {
+                const parsed = new URL(trimmed, window.location.href);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                    return false;
+                }
+                return parsed.origin === window.location.origin;
+            } catch (err) {
+                return false;
+            }
+        };
+
+        const resetLoanModal = () => {
+            if (actionForm) {
+                actionForm.setAttribute('action', '');
+            }
+            if (actionSubmitBtn) {
+                actionSubmitBtn.disabled = true;
+                actionSubmitBtn.textContent = 'Confirm';
+                actionSubmitBtn.className = 'btn btn-primary';
+            }
+            if (actionTitleEl) {
+                actionTitleEl.textContent = 'Update Loan';
+            }
+            if (actionMsgEl) {
+                actionMsgEl.textContent = 'Are you sure you want to update this loan?';
+            }
+            if (actionNoteEl) {
+                actionNoteEl.textContent = 'Loan availability will be updated by the backend.';
+            }
+        };
+
+        if (actionModal && actionForm && actionSubmitBtn) {
+            resetLoanModal();
+
+            actionButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const url = btn.getAttribute('data-action-url') || '';
+                    const actionType = btn.getAttribute('data-action-type') || 'return';
+                    const summary = (btn.getAttribute('data-loan-summary') || '').trim() || 'this loan';
+
+                    if (isValidSameOriginUrl(url)) {
+                        actionForm.setAttribute('action', url.trim());
+                        actionSubmitBtn.disabled = false;
+                        if (actionType === 'lost') {
+                            if (actionTitleEl) {
+                                actionTitleEl.textContent = 'Mark Copy as Lost';
+                            }
+                            if (actionMsgEl) {
+                                actionMsgEl.textContent = `Are you sure you want to mark ${summary} as lost?`;
+                            }
+                            if (actionNoteEl) {
+                                actionNoteEl.textContent = 'This closes the open loan and marks the copy as lost.';
+                            }
+                            actionSubmitBtn.textContent = 'Mark as Lost';
+                            actionSubmitBtn.className = 'btn btn-danger';
+                        } else {
+                            if (actionTitleEl) {
+                                actionTitleEl.textContent = 'Return Book Copy';
+                            }
+                            if (actionMsgEl) {
+                                actionMsgEl.textContent = `Confirm return of ${summary}?`;
+                            }
+                            if (actionNoteEl) {
+                                actionNoteEl.textContent = 'Returning this copy makes it available for borrowing again.';
+                            }
+                            actionSubmitBtn.textContent = 'Confirm Return';
+                            actionSubmitBtn.className = 'btn-app-primary';
+                        }
+                    } else {
+                        resetLoanModal();
+                    }
+                });
+            });
+
+            actionForm.addEventListener('submit', (event) => {
+                const actionUrl = actionForm.getAttribute('action') || '';
+                if (actionSubmitBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
+                    event.preventDefault();
+                }
+            });
+
+            actionModal.addEventListener('hidden.bs.modal', resetLoanModal);
+        }
     },
 
     /**

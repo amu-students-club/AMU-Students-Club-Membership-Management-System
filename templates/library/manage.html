@@ -1,0 +1,532 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Library Management | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Club Library Management (SRS v3.0, FR-30, FR-31)
+  Management URL: /manage/<club-slug>/library/
+
+  Confirmed Django context variables:
+  - club: selected club object
+  - books: iterable of library book records
+  - loans: iterable of library loan records
+  - forms: container/dict of Django Form or ModelForm instances (e.g., book_form, copy_form, loan_form)
+
+  Proposed optional assumptions (conditional; subject to backend confirmation):
+  - dashboard_url, book_form_action_url, copy_form_action_url, loan_form_action_url, cancel_url
+  - book fields: title/name, author, isbn, available_copies, total_copies, copies, detail_url, edit_url, add_copy_url
+  - loan fields: borrower/member/student, book/copy, borrowed_at/loan_date, due_at/due_date, returned_at,
+    status, get_status_display, return_url, mark_lost_url
+  - active_page: 'library' or 'manage_library'
+
+  Proposed SRS business rules (BR-19 to BR-22) must be enforced server-side by Django:
+  - BR-19: Only active members of the library club may borrow.
+  - BR-20: A book copy may have at most one open loan.
+  - BR-21: A member may hold at most two open loans (14 days each), and cannot borrow while overdue.
+  - BR-22: A member with an open loan cannot leave until the book is returned or marked lost.
+#}
+
+{# Header #}
+<div class="dashboard-page-header">
+    <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h1 class="page-title mb-0">Library Management</h1>
+            {% if club %}
+            <span class="app-status-badge app-status-brand">{% firstof club.name club %}</span>
+            {% endif %}
+        </div>
+        <p class="text-muted mb-0">
+            Manage books, copy availability, and member loans for {% firstof club.name club 'this club' %}.
+        </p>
+    </div>
+
+    {% if dashboard_url and dashboard_url != '#' %}
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="{{ dashboard_url }}" class="btn-app-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Back to Club Dashboard</span>
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+{# Summary Section #}
+<section class="row g-3 g-lg-4 mb-4" aria-label="Library summary">
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-book"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Books</div>
+                <div class="stat-card-value">{{ books|length|default:0 }}</div>
+                <div class="text-muted small">Cataloged titles</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                <i class="bi bi-journal-arrow-up"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Loans</div>
+                <div class="stat-card-value">{{ loans|length|default:0 }}</div>
+                <div class="text-muted small">Recorded loans</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                <i class="bi bi-compass"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Managed Club</div>
+                <div class="fw-bold text-ink text-truncate">{% firstof club.name club 'Selected Club' %}</div>
+                <div class="text-muted small">FR-30 &amp; FR-31 library</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} mb-4" role="alert">
+        {{ message }}
+    </div>
+    {% endfor %}
+{% endif %}
+
+{# Conditional Book & Loan Forms (rendered from supplied forms context) #}
+{% if forms.book_form or forms.loan_form or forms.copy_form %}
+<section class="row g-4 mb-4" aria-label="Library management forms">
+    {% if forms.book_form %}
+    <div class="col-12 {% if forms.loan_form %}col-lg-6{% endif %}">
+        <div class="surface-card p-4 h-100">
+            <h2 class="h5 mb-1">Book Record</h2>
+            <p class="text-muted small mb-3">Create or update a book in the club library catalog.</p>
+
+            {% if forms.book_form.non_field_errors %}
+            <div class="alert alert-danger mb-3" role="alert">
+                {% for error in forms.book_form.non_field_errors %}
+                <div>{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <form
+                method="post"
+                {% if book_form_action_url and book_form_action_url != '#' %}action="{{ book_form_action_url }}"{% endif %}>
+                {% csrf_token %}
+                {% for hidden in forms.book_form.hidden_fields %}{{ hidden }}{% endfor %}
+                <div class="row g-3">
+                    {% for field in forms.book_form.visible_fields %}
+                    <div class="col-12">
+                        <label for="{{ field.id_for_label }}" class="form-label fw-medium">
+                            {{ field.label }}
+                            {% if field.field.required %}<span class="text-danger" aria-hidden="true">*</span>{% endif %}
+                        </label>
+                        {{ field }}
+                        {% if field.help_text %}
+                        <div class="form-text">{{ field.help_text }}</div>
+                        {% endif %}
+                        {% if field.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in field.errors %}<div>{{ error }}</div>{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="d-flex flex-wrap justify-content-end gap-2 mt-4">
+                    {% if cancel_url and cancel_url != '#' %}
+                    <a href="{{ cancel_url }}" class="btn-app-secondary">Cancel</a>
+                    {% endif %}
+                    <button type="submit" class="btn-app-primary">
+                        <i class="bi bi-check-lg" aria-hidden="true"></i>
+                        <span>Save Book</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if forms.loan_form %}
+    <div class="col-12 {% if forms.book_form %}col-lg-6{% endif %}">
+        <div class="surface-card p-4 h-100">
+            <h2 class="h5 mb-1">Lend Book Copy</h2>
+            <p class="text-muted small mb-3">Issue an available book copy to an eligible club member.</p>
+
+            {% if forms.loan_form.non_field_errors %}
+            <div class="alert alert-danger mb-3" role="alert">
+                {% for error in forms.loan_form.non_field_errors %}
+                <div>{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <form
+                method="post"
+                {% if loan_form_action_url and loan_form_action_url != '#' %}action="{{ loan_form_action_url }}"{% endif %}>
+                {% csrf_token %}
+                {% for hidden in forms.loan_form.hidden_fields %}{{ hidden }}{% endfor %}
+                <div class="row g-3">
+                    {% for field in forms.loan_form.visible_fields %}
+                    <div class="col-12">
+                        <label for="{{ field.id_for_label }}" class="form-label fw-medium">
+                            {{ field.label }}
+                            {% if field.field.required %}<span class="text-danger" aria-hidden="true">*</span>{% endif %}
+                        </label>
+                        {{ field }}
+                        {% if field.help_text %}
+                        <div class="form-text">{{ field.help_text }}</div>
+                        {% endif %}
+                        {% if field.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in field.errors %}<div>{{ error }}</div>{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="d-flex flex-wrap justify-content-end gap-2 mt-4">
+                    <button type="submit" class="btn-app-primary">
+                        <i class="bi bi-journal-check" aria-hidden="true"></i>
+                        <span>Issue Loan</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if forms.copy_form %}
+    <div class="col-12">
+        <div class="surface-card p-4">
+            <h2 class="h5 mb-1">Add Book Copy</h2>
+            <p class="text-muted small mb-3">Register a physical copy for an existing cataloged book.</p>
+
+            {% if forms.copy_form.non_field_errors %}
+            <div class="alert alert-danger mb-3" role="alert">
+                {% for error in forms.copy_form.non_field_errors %}
+                <div>{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <form
+                method="post"
+                {% if copy_form_action_url and copy_form_action_url != '#' %}action="{{ copy_form_action_url }}"{% endif %}>
+                {% csrf_token %}
+                {% for hidden in forms.copy_form.hidden_fields %}{{ hidden }}{% endfor %}
+                <div class="row g-3 align-items-end">
+                    {% for field in forms.copy_form.visible_fields %}
+                    <div class="col-12 col-md-4">
+                        <label for="{{ field.id_for_label }}" class="form-label fw-medium">
+                            {{ field.label }}
+                            {% if field.field.required %}<span class="text-danger" aria-hidden="true">*</span>{% endif %}
+                        </label>
+                        {{ field }}
+                        {% if field.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in field.errors %}<div>{{ error }}</div>{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                    <div class="col-12 col-md-4 d-grid">
+                        <button type="submit" class="btn-app-secondary w-100">
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                            <span>Add Copy</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endif %}
+
+{# Books & Copy Availability Section #}
+<section class="mb-5" aria-labelledby="libraryBooksHeading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="h5 mb-0" id="libraryBooksHeading">Books &amp; Copy Availability</h2>
+        <span
+            id="libraryBooksResultCount"
+            class="text-muted small fw-medium"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true">
+            Showing {{ books|length|default:0 }} {% if books|length == 1 %}book{% else %}books{% endif %}
+        </span>
+    </div>
+
+    <div class="surface-card p-3 mb-4" aria-label="Search library books">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-sm-9 col-md-10">
+                <div class="club-search-wrap">
+                    <label for="libraryBooksSearch" class="visually-hidden">Search books by title or author</label>
+                    <i class="bi bi-search club-search-icon" aria-hidden="true"></i>
+                    <input
+                        type="search"
+                        id="libraryBooksSearch"
+                        class="form-control app-form-control club-search-input"
+                        placeholder="Search books by title or author..."
+                        autocomplete="off"
+                        data-library-books-search>
+                </div>
+            </div>
+            <div class="col-12 col-sm-3 col-md-2 d-grid">
+                <button type="button" class="btn-app-secondary w-100" data-library-books-clear>
+                    Clear search
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 g-lg-4" id="libraryBooksGrid">
+        {% for book in books %}
+        {% firstof book.title book.name 'Untitled Book' as bk_title %}
+        {% firstof book.author '' as bk_author %}
+        <div
+            class="col-12 col-md-6"
+            data-library-book-item
+            data-book-title="{{ bk_title|lower }}"
+            data-book-author="{{ bk_author|lower }}">
+            <article class="surface-card p-4 h-100 d-flex flex-column justify-content-between gap-3">
+                <div>
+                    <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+                        <h3 class="h6 mb-0 min-w-0 flex-grow-1">{{ bk_title }}</h3>
+                        {% if book.available_copies is not None and book.total_copies is not None %}
+                        <span class="app-status-badge {% if book.available_copies > 0 %}app-status-success{% else %}app-status-warning{% endif %} flex-shrink-0">
+                            {{ book.available_copies }} / {{ book.total_copies }} available
+                        </span>
+                        {% elif book.copies %}
+                        <span class="app-status-badge app-status-info flex-shrink-0">
+                            {{ book.copies|length }} {% if book.copies|length == 1 %}copy{% else %}copies{% endif %}
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    {% if bk_author %}
+                    <div class="text-muted small mb-1">Author: {{ bk_author }}</div>
+                    {% endif %}
+                    {% if book.isbn %}
+                    <div class="text-muted small mb-1">ISBN: {{ book.isbn }}</div>
+                    {% endif %}
+                </div>
+
+                {% if book.detail_url and book.detail_url != '#' or book.edit_url and book.edit_url != '#' or book.add_copy_url and book.add_copy_url != '#' %}
+                <div class="manage-announcement-actions mt-0 justify-content-start">
+                    {% if book.detail_url and book.detail_url != '#' %}
+                    <a href="{{ book.detail_url }}" class="manage-announcement-action-btn">
+                        <i class="bi bi-eye" aria-hidden="true"></i>
+                        <span>View</span>
+                    </a>
+                    {% endif %}
+                    {% if book.edit_url and book.edit_url != '#' %}
+                    <a href="{{ book.edit_url }}" class="manage-announcement-action-btn">
+                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                        <span>Edit</span>
+                    </a>
+                    {% endif %}
+                    {% if book.add_copy_url and book.add_copy_url != '#' %}
+                    <a href="{{ book.add_copy_url }}" class="manage-announcement-action-btn">
+                        <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                        <span>Add Copy</span>
+                    </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </article>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="surface-card empty-state">
+                <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                    <i class="bi bi-book"></i>
+                </span>
+                <h3 class="h6 mb-0">No books in library</h3>
+                <p class="text-muted small mb-0">Cataloged club books and copy availability will appear here.</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div id="libraryBooksNoResults" class="surface-card empty-state d-none mt-3" role="status" aria-live="polite">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-search"></i>
+        </span>
+        <h3 class="h6 mb-0">No matching books found</h3>
+        <p class="text-muted small mb-2">Try a different title or author keyword, or clear your search.</p>
+        <button type="button" class="btn-app-secondary" data-library-books-clear>Clear search</button>
+    </div>
+</section>
+
+{# Loan Management Section #}
+<section aria-labelledby="libraryLoansHeading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="h5 mb-0" id="libraryLoansHeading">Loan Management</h2>
+        <span
+            id="libraryLoansResultCount"
+            class="text-muted small fw-medium"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true">
+            Showing {{ loans|length|default:0 }} {% if loans|length == 1 %}loan{% else %}loans{% endif %}
+        </span>
+    </div>
+
+    <div class="surface-card p-3 mb-3" aria-label="Search library loans">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-sm-9 col-md-10">
+                <div class="club-search-wrap">
+                    <label for="libraryLoansSearch" class="visually-hidden">Search loans by borrower or book title</label>
+                    <i class="bi bi-search club-search-icon" aria-hidden="true"></i>
+                    <input
+                        type="search"
+                        id="libraryLoansSearch"
+                        class="form-control app-form-control club-search-input"
+                        placeholder="Search loans by borrower or book title..."
+                        autocomplete="off"
+                        data-library-loans-search>
+                </div>
+            </div>
+            <div class="col-12 col-sm-3 col-md-2 d-grid">
+                <button type="button" class="btn-app-secondary w-100" data-library-loans-clear>
+                    Clear search
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {% if loans %}
+    <div class="surface-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="libraryLoansTable">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Borrower</th>
+                        <th scope="col">Book / Copy</th>
+                        <th scope="col">Loan Date</th>
+                        <th scope="col">Due Date</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loan in loans %}
+                    {% firstof loan.borrower.full_name loan.borrower.get_full_name loan.member.full_name loan.student.full_name loan.borrower loan.member loan.student 'Member' as ln_borrower %}
+                    {% firstof loan.book.title loan.copy.book.title loan.book loan.copy 'Book' as ln_book %}
+                    <tr
+                        data-library-loan-item
+                        data-loan-borrower="{{ ln_borrower|lower }}"
+                        data-loan-book="{{ ln_book|lower }}">
+                        <td class="fw-semibold text-ink">{{ ln_borrower }}</td>
+                        <td class="text-muted">{{ ln_book }}</td>
+                        <td class="text-muted">
+                            {% if loan.borrowed_at %}{% if loan.borrowed_at|date:"M j, Y" %}{{ loan.borrowed_at|date:"M j, Y" }}{% else %}{{ loan.borrowed_at }}{% endif %}{% elif loan.loan_date %}{% if loan.loan_date|date:"M j, Y" %}{{ loan.loan_date|date:"M j, Y" }}{% else %}{{ loan.loan_date }}{% endif %}{% else %}&mdash;{% endif %}
+                        </td>
+                        <td class="text-muted">
+                            {% if loan.due_at %}{% if loan.due_at|date:"M j, Y" %}{{ loan.due_at|date:"M j, Y" }}{% else %}{{ loan.due_at }}{% endif %}{% elif loan.due_date %}{% if loan.due_date|date:"M j, Y" %}{{ loan.due_date|date:"M j, Y" }}{% else %}{{ loan.due_date }}{% endif %}{% else %}&mdash;{% endif %}
+                        </td>
+                        <td>
+                            {% if loan.get_status_display or loan.status %}
+                            <span class="app-status-badge app-status-info">{% firstof loan.get_status_display loan.status %}</span>
+                            {% else %}
+                            <span class="app-status-badge bg-light text-muted border">Status unavailable</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if loan.return_url and loan.return_url != '#' or loan.mark_lost_url and loan.mark_lost_url != '#' %}
+                            <div class="d-flex flex-wrap gap-2">
+                                {% if loan.return_url and loan.return_url != '#' %}
+                                <button
+                                    type="button"
+                                    class="manage-announcement-action-btn"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#libraryLoanActionModal"
+                                    data-loan-action-btn
+                                    data-action-url="{{ loan.return_url }}"
+                                    data-action-type="return"
+                                    data-loan-summary="{{ ln_book }} ({{ ln_borrower }})">
+                                    <span>Return</span>
+                                </button>
+                                {% endif %}
+                                {% if loan.mark_lost_url and loan.mark_lost_url != '#' %}
+                                <button
+                                    type="button"
+                                    class="manage-announcement-action-btn manage-announcement-action-danger"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#libraryLoanActionModal"
+                                    data-loan-action-btn
+                                    data-action-url="{{ loan.mark_lost_url }}"
+                                    data-action-type="lost"
+                                    data-loan-summary="{{ ln_book }} ({{ ln_borrower }})">
+                                    <span>Mark Lost</span>
+                                </button>
+                                {% endif %}
+                            </div>
+                            {% else %}
+                            <span class="text-muted small">&mdash;</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="libraryLoansNoResults" class="surface-card empty-state d-none mt-3" role="status" aria-live="polite">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-search"></i>
+        </span>
+        <h3 class="h6 mb-0">No matching loans found</h3>
+        <p class="text-muted small mb-2">Try a different borrower or book title keyword, or clear your search.</p>
+        <button type="button" class="btn-app-secondary" data-library-loans-clear>Clear search</button>
+    </div>
+    {% else %}
+    <div class="surface-card empty-state">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-journal-text"></i>
+        </span>
+        <h3 class="h6 mb-0">No loan records available</h3>
+        <p class="text-muted small mb-0">Borrowed, returned, and lost book-copy records will appear here.</p>
+    </div>
+    {% endif %}
+</section>
+
+{# Return / Mark Lost Confirmation Modal (submits POST form with CSRF token) #}
+<div class="modal fade" id="libraryLoanActionModal" tabindex="-1" aria-labelledby="libraryLoanActionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="" id="libraryLoanActionForm">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="libraryLoanActionModalLabel">Update Loan</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2" id="libraryLoanActionMessage">
+                        Are you sure you want to update this loan?
+                    </p>
+                    <p class="text-muted small mb-0" id="libraryLoanActionNote">
+                        Loan availability will be updated by the backend.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-app-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="libraryLoanActionSubmit" disabled>Confirm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
