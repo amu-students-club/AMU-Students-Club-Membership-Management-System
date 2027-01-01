@@ -24,6 +24,154 @@ const App = {
         this.initManageAnnouncements();
         this.initManageClubs();
         this.initClubForm();
+        this.initClubOfficers();
+    },
+
+    /**
+     * Filter club officer history by name, university ID, and role,
+     * and safely populate the End Appointment confirmation modal.
+     */
+    initClubOfficers() {
+        const searchInput = document.querySelector('[data-officer-history-search]');
+        const roleSelect = document.querySelector('[data-officer-history-role]');
+        const clearButtons = document.querySelectorAll('[data-officer-history-clear]');
+        const items = Array.from(document.querySelectorAll('[data-officer-history-item]'));
+        const noResults = document.getElementById('officerHistoryNoResults');
+        const resultCountEl = document.getElementById('officerHistoryResultCount');
+
+        if ((searchInput || roleSelect) && items.length) {
+            const filterHistory = () => {
+                const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                const role = roleSelect ? roleSelect.value.toLowerCase() : 'all';
+                const totalCount = items.length;
+                let visibleCount = 0;
+
+                items.forEach((item) => {
+                    const name = (item.getAttribute('data-officer-name') || '').toLowerCase();
+                    const uid = (item.getAttribute('data-officer-uid') || '').toLowerCase();
+                    const itemRole = (item.getAttribute('data-officer-role') || '').toLowerCase();
+
+                    const matchesQuery = !query || name.includes(query) || uid.includes(query);
+                    const matchesRole = role === 'all' || itemRole === role;
+                    const visible = matchesQuery && matchesRole;
+
+                    item.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+                });
+
+                if (resultCountEl) {
+                    const noun = totalCount === 1 ? 'record' : 'records';
+                    resultCountEl.textContent = visibleCount === totalCount
+                        ? `Showing ${totalCount} ${noun}`
+                        : `Showing ${visibleCount} of ${totalCount} ${noun}`;
+                }
+
+                if (noResults) {
+                    noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+                }
+            };
+
+            filterHistory();
+
+            if (searchInput) {
+                searchInput.addEventListener('input', filterHistory);
+            }
+            if (roleSelect) {
+                roleSelect.addEventListener('change', filterHistory);
+            }
+
+            clearButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (searchInput) {
+                        searchInput.value = '';
+                    }
+                    if (roleSelect) {
+                        roleSelect.value = 'all';
+                    }
+                    filterHistory();
+                    if (searchInput) {
+                        searchInput.focus();
+                    }
+                });
+            });
+        }
+
+        const endModal = document.getElementById('endOfficerModal');
+        const endForm = document.getElementById('endOfficerForm');
+        const endNameEl = document.getElementById('endOfficerName');
+        const endRoleEl = document.getElementById('endOfficerRole');
+        const endSubmitBtn = document.getElementById('endOfficerSubmit');
+        const endButtons = document.querySelectorAll('[data-end-officer-btn]');
+
+        const isValidSameOriginUrl = (rawUrl) => {
+            if (!rawUrl) {
+                return false;
+            }
+            const trimmed = rawUrl.trim();
+            if (!trimmed || trimmed === '#' || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+                return false;
+            }
+            try {
+                const parsed = new URL(trimmed, window.location.href);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                    return false;
+                }
+                return parsed.origin === window.location.origin;
+            } catch (err) {
+                return false;
+            }
+        };
+
+        const resetEndModal = () => {
+            if (endForm) {
+                endForm.setAttribute('action', '');
+            }
+            if (endSubmitBtn) {
+                endSubmitBtn.disabled = true;
+            }
+            if (endNameEl) {
+                endNameEl.textContent = 'this student';
+            }
+            if (endRoleEl) {
+                endRoleEl.textContent = 'officer';
+            }
+        };
+
+        if (endModal && endForm && endSubmitBtn) {
+            resetEndModal();
+
+            endButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const url = btn.getAttribute('data-end-url') || '';
+                    const officerName = (btn.getAttribute('data-officer-name') || '').trim() || 'this student';
+                    const officerRole = (btn.getAttribute('data-officer-role') || '').trim() || 'officer';
+
+                    if (isValidSameOriginUrl(url)) {
+                        endForm.setAttribute('action', url.trim());
+                        endSubmitBtn.disabled = false;
+                        if (endNameEl) {
+                            endNameEl.textContent = officerName;
+                        }
+                        if (endRoleEl) {
+                            endRoleEl.textContent = officerRole;
+                        }
+                    } else {
+                        resetEndModal();
+                    }
+                });
+            });
+
+            endForm.addEventListener('submit', (event) => {
+                const actionUrl = endForm.getAttribute('action') || '';
+                if (endSubmitBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
+                    event.preventDefault();
+                }
+            });
+
+            endModal.addEventListener('hidden.bs.modal', resetEndModal);
+        }
     },
 
     /**

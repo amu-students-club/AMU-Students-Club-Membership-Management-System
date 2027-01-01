@@ -1,0 +1,407 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Club Officers | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Proposed Django context contract for Club Officers Management (FR-11, FR-28):
+  - club: selected club object (name, category, is_active)
+  - dashboard_url, manage_clubs_url: optional navigation URLs (rendered only when provided and != '#')
+  - active_officers_count, roles_filled_count, officer_history_count (optional counts)
+  - current_officers: iterable of active officer appointments with:
+      student (full_name / user.get_full_name, university_id) or flat student_name / university_id
+      role (canonical: 'leader', 'club_admin', 'vice_leader', 'secretary'), get_role_display
+      appointed_at / started_at, optional appointed_by
+      optional replace_url, end_url
+  - officer_history: iterable of historical officer appointments with:
+      student (full_name / user.get_full_name, university_id) or flat student_name / university_id
+      role, get_role_display, started_at / appointed_at, ended_at / end_date
+      optional status, get_status_display, end_reason
+  - assign_officer_url: optional POST endpoint URL for appointing/replacing an officer
+  - assign_form: optional Django Form/ModelForm with role.field.choices, student.field.choices, errors, non_field_errors
+  - active_page: 'manage_clubs' or 'officers'
+#}
+
+{# Header #}
+<div class="dashboard-page-header">
+    <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h1 class="page-title mb-0">Club Officers</h1>
+            {% if club %}
+            <span class="app-status-badge app-status-brand">{% firstof club.name club %}</span>
+            {% if club.is_active is not None %}
+                {% if club.is_active %}
+                <span class="app-status-badge app-status-success">Active</span>
+                {% else %}
+                <span class="app-status-badge app-status-warning">Inactive</span>
+                {% endif %}
+            {% endif %}
+            {% endif %}
+        </div>
+        <p class="text-muted mb-0">
+            Manage current Club Leader, Club Admin, Vice Leader, and Secretary appointments and view preserved officer history.
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        {% if manage_clubs_url and manage_clubs_url != '#' %}
+        <a href="{{ manage_clubs_url }}" class="btn-app-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Back to Club Oversight</span>
+        </a>
+        {% endif %}
+        {% if dashboard_url and dashboard_url != '#' %}
+        <a href="{{ dashboard_url }}" class="btn-app-secondary">
+            <i class="bi bi-grid" aria-hidden="true"></i>
+            <span>Back to Dashboard</span>
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+{# Summary Cards #}
+<section class="row g-3 g-lg-4 mb-4" aria-label="Club officers summary">
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                <i class="bi bi-person-badge"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Active Officers</div>
+                <div class="stat-card-value">{% if active_officers_count is not None %}{{ active_officers_count }}{% else %}{{ current_officers|length|default:0 }}{% endif %}</div>
+                <div class="text-muted small">Current appointments</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                <i class="bi bi-award"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Leadership Roles Filled</div>
+                <div class="stat-card-value">{% if roles_filled_count is not None %}{{ roles_filled_count }}{% else %}{{ current_officers|length|default:0 }}{% endif %}</div>
+                <div class="text-muted small">Leader, Admin, Vice &amp; Secretary</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-clock-history"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Officer History</div>
+                <div class="stat-card-value">{% if officer_history_count is not None %}{{ officer_history_count }}{% else %}{{ officer_history|length|default:0 }}{% endif %}</div>
+                <div class="text-muted small">Preserved past records</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} mb-4" role="alert">
+        {{ message }}
+    </div>
+    {% endfor %}
+{% endif %}
+
+{# Current Officers #}
+<section class="mb-4" aria-labelledby="currentOfficersHeading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="h5 mb-0" id="currentOfficersHeading">Current Officers</h2>
+    </div>
+
+    <div class="row g-3 g-lg-4">
+        {% for officer in current_officers %}
+        {% firstof officer.student.full_name officer.student.user.get_full_name officer.student_name 'Student' as off_name %}
+        {% firstof officer.student.university_id officer.university_id 'Not provided' as off_uid %}
+        {% firstof officer.get_role_display officer.role 'Officer' as off_role_label %}
+        <div class="col-12 col-md-6">
+            <article class="surface-card p-4 h-100 d-flex flex-column justify-content-between gap-3">
+                <div>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                        <span class="app-status-badge app-status-brand">{{ off_role_label }}</span>
+                        {% if officer.appointed_at or officer.started_at %}
+                        <span class="text-muted small">
+                            <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Since {% if officer.appointed_at %}{% if officer.appointed_at|date:"M j, Y" %}{{ officer.appointed_at|date:"M j, Y" }}{% else %}{{ officer.appointed_at }}{% endif %}{% else %}{% if officer.started_at|date:"M j, Y" %}{{ officer.started_at|date:"M j, Y" }}{% else %}{{ officer.started_at }}{% endif %}{% endif %}
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <h3 class="h6 mb-1">{{ off_name }}</h3>
+                    <div class="text-muted small mb-2">University ID: {{ off_uid }}</div>
+
+                    {% if officer.appointed_by %}
+                    <div class="text-muted small">
+                        <span class="fw-medium text-ink">Appointed by:</span>
+                        {% firstof officer.appointed_by.full_name officer.appointed_by.get_full_name officer.appointed_by %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                {% if officer.replace_url and officer.replace_url != '#' or officer.end_url and officer.end_url != '#' %}
+                <div class="manage-announcement-actions mt-0">
+                    {% if officer.replace_url and officer.replace_url != '#' %}
+                    <a href="{{ officer.replace_url }}" class="manage-announcement-action-btn">
+                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                        <span>Replace</span>
+                    </a>
+                    {% endif %}
+                    {% if officer.end_url and officer.end_url != '#' %}
+                    <button
+                        type="button"
+                        class="manage-announcement-action-btn manage-announcement-action-danger"
+                        data-bs-toggle="modal"
+                        data-bs-target="#endOfficerModal"
+                        data-end-officer-btn
+                        data-end-url="{{ officer.end_url }}"
+                        data-officer-name="{{ off_name }}"
+                        data-officer-role="{{ off_role_label }}">
+                        <i class="bi bi-person-dash" aria-hidden="true"></i>
+                        <span>End Appointment</span>
+                    </button>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </article>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="surface-card empty-state">
+                <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                    <i class="bi bi-person-badge"></i>
+                </span>
+                <h3 class="h6 mb-0">No active officers assigned</h3>
+                <p class="text-muted small mb-0">Current Club Leader, Club Admin, Vice Leader, and Secretary appointments will appear here.</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+{# Conditional Appoint / Replace Officer Form #}
+{% if assign_officer_url and assign_officer_url != '#' and assign_form %}
+<section class="surface-card p-4 mb-4" aria-labelledby="assignOfficerHeading">
+    <h2 class="h5 mb-1" id="assignOfficerHeading">Appoint or Replace Officer</h2>
+    <p class="text-muted small mb-3">Assign an eligible student to Club Leader, Club Admin, Vice Leader, or Secretary.</p>
+
+    {% if assign_form.non_field_errors %}
+    <div class="alert alert-danger mb-3" role="alert">
+        {% for error in assign_form.non_field_errors %}
+        <div>{{ error }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <form method="post" action="{{ assign_officer_url }}" class="row g-3 align-items-end">
+        {% csrf_token %}
+
+        <div class="col-12 col-md-5">
+            <label for="id_student" class="form-label fw-medium">
+                Student <span class="text-danger" aria-hidden="true">*</span>
+            </label>
+            <select
+                id="id_student"
+                name="student"
+                class="form-select app-form-control {% if assign_form.student.errors %}is-invalid{% endif %}"
+                {% if assign_form.student.errors %}aria-describedby="id_student_error" aria-invalid="true"{% endif %}
+                required>
+                <option value="" disabled {% if not assign_form.student.value %}selected{% endif %}>Select a student</option>
+                {% for value, label in assign_form.student.field.choices %}
+                    {% if value %}
+                    <option value="{{ value }}" {% if assign_form.student.value|stringformat:'s' == value|stringformat:'s' %}selected{% endif %}>{{ label }}</option>
+                    {% endif %}
+                {% endfor %}
+            </select>
+            {% if assign_form.student.errors %}
+            <div id="id_student_error" class="invalid-feedback d-block">
+                {% for error in assign_form.student.errors %}{{ error }}{% endfor %}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label for="id_role" class="form-label fw-medium">
+                Officer Role <span class="text-danger" aria-hidden="true">*</span>
+            </label>
+            <select
+                id="id_role"
+                name="role"
+                class="form-select app-form-control {% if assign_form.role.errors %}is-invalid{% endif %}"
+                {% if assign_form.role.errors %}aria-describedby="id_role_error" aria-invalid="true"{% endif %}
+                required>
+                <option value="" disabled {% if not assign_form.role.value %}selected{% endif %}>Select a role</option>
+                {% for value, label in assign_form.role.field.choices %}
+                    {% if value %}
+                    <option value="{{ value }}" {% if assign_form.role.value|stringformat:'s' == value|stringformat:'s' %}selected{% endif %}>{{ label }}</option>
+                    {% endif %}
+                {% endfor %}
+            </select>
+            {% if assign_form.role.errors %}
+            <div id="id_role_error" class="invalid-feedback d-block">
+                {% for error in assign_form.role.errors %}{{ error }}{% endfor %}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="col-12 col-md-3 d-grid">
+            <button type="submit" class="btn-app-primary w-100">
+                <i class="bi bi-check-lg" aria-hidden="true"></i>
+                <span>Assign Officer</span>
+            </button>
+        </div>
+    </form>
+</section>
+{% endif %}
+
+{# Officer History #}
+<section aria-labelledby="officerHistoryHeading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="h5 mb-0" id="officerHistoryHeading">Officer History</h2>
+        <span
+            id="officerHistoryResultCount"
+            class="text-muted small fw-medium"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true">
+            Showing {{ officer_history|length|default:0 }} {% if officer_history|length == 1 %}record{% else %}records{% endif %}
+        </span>
+    </div>
+
+    <div class="surface-card p-3 mb-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-6">
+                <div class="club-search-wrap">
+                    <label for="officerHistorySearch" class="visually-hidden">Search officer history by name or university ID</label>
+                    <i class="bi bi-search club-search-icon" aria-hidden="true"></i>
+                    <input
+                        type="search"
+                        id="officerHistorySearch"
+                        class="form-control app-form-control club-search-input"
+                        placeholder="Search by officer name or university ID..."
+                        autocomplete="off"
+                        data-officer-history-search>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-4">
+                <label for="officerHistoryRole" class="visually-hidden">Filter officer history by role</label>
+                <select id="officerHistoryRole" class="form-select app-form-control" data-officer-history-role>
+                    <option value="all">All roles</option>
+                    <option value="leader">Club Leader</option>
+                    <option value="club_admin">Club Admin</option>
+                    <option value="vice_leader">Vice Leader</option>
+                    <option value="secretary">Secretary</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-2 d-grid">
+                <button type="button" class="btn-app-secondary w-100" data-officer-history-clear>
+                    Clear filters
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {% if officer_history %}
+    <div class="surface-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="officerHistoryTable">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Officer Name</th>
+                        <th scope="col">University ID</th>
+                        <th scope="col">Role</th>
+                        <th scope="col">Start Date</th>
+                        <th scope="col">End Date</th>
+                        <th scope="col">Status / Note</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in officer_history %}
+                    {% firstof record.student.full_name record.student.user.get_full_name record.student_name 'Student' as h_name %}
+                    {% firstof record.student.university_id record.university_id 'Not provided' as h_uid %}
+                    {% firstof record.role '' as h_role_key %}
+                    {% firstof record.get_role_display record.role 'Officer' as h_role_label %}
+                    <tr
+                        data-officer-history-item
+                        data-officer-name="{{ h_name|lower }}"
+                        data-officer-uid="{{ h_uid|lower }}"
+                        data-officer-role="{{ h_role_key|lower }}">
+                        <td class="fw-semibold text-ink">{{ h_name }}</td>
+                        <td class="text-muted">{{ h_uid }}</td>
+                        <td><span class="app-status-badge app-status-info">{{ h_role_label }}</span></td>
+                        <td class="text-muted">
+                            {% if record.started_at %}{% if record.started_at|date:"M j, Y" %}{{ record.started_at|date:"M j, Y" }}{% else %}{{ record.started_at }}{% endif %}{% elif record.appointed_at %}{% if record.appointed_at|date:"M j, Y" %}{{ record.appointed_at|date:"M j, Y" }}{% else %}{{ record.appointed_at }}{% endif %}{% else %}&mdash;{% endif %}
+                        </td>
+                        <td class="text-muted">
+                            {% if record.ended_at %}{% if record.ended_at|date:"M j, Y" %}{{ record.ended_at|date:"M j, Y" }}{% else %}{{ record.ended_at }}{% endif %}{% elif record.end_date %}{% if record.end_date|date:"M j, Y" %}{{ record.end_date|date:"M j, Y" }}{% else %}{{ record.end_date }}{% endif %}{% else %}&mdash;{% endif %}
+                        </td>
+                        <td class="text-muted small">
+                            {% if record.get_status_display or record.status %}
+                            <span class="app-status-badge bg-light text-muted border">{% firstof record.get_status_display record.status %}</span>
+                            {% endif %}
+                            {% if record.end_reason %}
+                            <span class="ms-1">{{ record.end_reason }}</span>
+                            {% elif not record.get_status_display and not record.status %}
+                            &mdash;
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="officerHistoryNoResults" class="surface-card empty-state d-none mt-3" role="status" aria-live="polite">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-search"></i>
+        </span>
+        <h3 class="h6 mb-0">No matching officer history records</h3>
+        <p class="text-muted small mb-2">Try a different name, university ID, or role filter.</p>
+        <button type="button" class="btn-app-secondary" data-officer-history-clear>Clear filters</button>
+    </div>
+    {% else %}
+    <div class="surface-card empty-state">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-clock-history"></i>
+        </span>
+        <h3 class="h6 mb-0">No officer history records yet</h3>
+        <p class="text-muted small mb-0">Ended or replaced officer appointments will be preserved here.</p>
+    </div>
+    {% endif %}
+</section>
+
+{# End Appointment Confirmation Modal (submits POST form with CSRF token) #}
+<div class="modal fade" id="endOfficerModal" tabindex="-1" aria-labelledby="endOfficerModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="" id="endOfficerForm">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="endOfficerModalLabel">End Officer Appointment</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">
+                        Are you sure you want to end the <strong id="endOfficerRole">officer</strong> appointment for
+                        <strong id="endOfficerName">this student</strong>?
+                    </p>
+                    <p class="text-muted small mb-0">
+                        This appointment will be closed and preserved in the club's officer history.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-app-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger" id="endOfficerSubmit" disabled>End Appointment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
