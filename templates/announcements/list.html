@@ -1,0 +1,104 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Announcements | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{# Temporary URL placeholders (clubs_url, announcement.detail_url) are used until backend route names are agreed. #}
+
+<div class="dashboard-page-header">
+    <div>
+        <h1 class="page-title mb-1">Announcements</h1>
+        <p class="text-muted mb-0">
+            Read updates, notices, and important information from student clubs and the university.
+        </p>
+    </div>
+    <div class="app-date-pill">
+        <i class="bi bi-megaphone" aria-hidden="true"></i>
+        <span>
+            {{ announcements|length }} {% if announcements|length == 1 %}announcement{% else %}announcements{% endif %}
+        </span>
+    </div>
+</div>
+
+<section aria-label="Announcements list">
+    <div class="d-grid gap-3 gap-lg-4">
+        {% for announcement in announcements %}
+        <article class="surface-card p-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    {% if announcement.club %}
+                    <div class="membership-logo-sm">
+                        {% if announcement.club.logo %}
+                        <img src="{{ announcement.club.logo.url }}" alt="{% firstof announcement.club.name announcement.club 'Club' %} logo" loading="lazy">
+                        {% else %}
+                        <div class="membership-logo-sm-fallback" role="img" aria-label="{% firstof announcement.club.name announcement.club 'Club' %} logo">
+                            <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+                        </div>
+                        {% endif %}
+                    </div>
+                    <span class="small fw-semibold text-ink text-truncate">{{ announcement.club.name|default:announcement.club }}</span>
+                    {% else %}
+                    <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                        <i class="bi bi-megaphone"></i>
+                    </span>
+                    <span class="small fw-semibold text-ink text-truncate">{% firstof announcement.organization announcement.source 'AMU Announcement' %}</span>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                    {% if announcement.category %}
+                    <span class="app-status-badge app-status-info">
+                        {% firstof announcement.get_category_display announcement.category %}
+                    </span>
+                    {% endif %}
+                    {% if announcement.scope %}
+                    <span class="app-status-badge app-status-brand">
+                        {% firstof announcement.get_scope_display announcement.scope %}
+                    </span>
+                    {% endif %}
+
+                    {% if announcement.published_at %}
+                    <span class="text-muted small">
+                        <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ announcement.published_at|date:"M j, Y" }}
+                    </span>
+                    {% elif announcement.created_at %}
+                    <span class="text-muted small">
+                        <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ announcement.created_at|date:"M j, Y" }}
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <h2 class="h5 mb-2">{% firstof announcement.title 'Announcement' %}</h2>
+
+            {% firstof announcement.summary announcement.content announcement.description '' as announcement_body %}
+            {% if announcement_body %}
+            <p class="text-muted club-detail-prose mb-0">
+                {% if announcement.detail_url %}{{ announcement_body|truncatewords:40 }}{% else %}{{ announcement_body|linebreaksbr }}{% endif %}
+            </p>
+            {% endif %}
+
+            {% if announcement.detail_url %}
+            <div class="mt-3">
+                <a href="{{ announcement.detail_url }}"
+                   class="app-link-inline"
+                   aria-label="Read more about {% firstof announcement.title 'this announcement' %}">
+                    <span>Read more</span>
+                    <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </a>
+            </div>
+            {% endif %}
+        </article>
+        {% empty %}
+        <div class="surface-card empty-state">
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-megaphone"></i>
+            </span>
+            <h2 class="h6 mb-0">No announcements yet</h2>
+            <p class="text-muted small mb-2">Updates from your clubs and university coordinators will appear here.</p>
+            <a href="{{ clubs_url|default:'#' }}" class="btn-app-secondary">Discover Clubs</a>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}
