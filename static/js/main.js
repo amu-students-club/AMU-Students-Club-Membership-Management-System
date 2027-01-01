@@ -17,6 +17,204 @@ const App = {
         this.initIdPhotoValidation();
         this.initClubSearch();
         this.initCharCounters();
+        this.initApplicationReview();
+    },
+
+    /**
+     * Application review queue filtering, detail modal population, and rejection reason validation.
+     */
+    initApplicationReview() {
+        const searchInput = document.querySelector('[data-review-search]');
+        const statusSelect = document.querySelector('[data-review-status]');
+        const clubSelect = document.querySelector('[data-review-club]');
+        const clearButtons = document.querySelectorAll('[data-review-clear]');
+        const items = Array.from(document.querySelectorAll('[data-review-item]'));
+        const noResults = document.getElementById('reviewNoResults');
+        const detailModal = document.getElementById('applicationDetailModal');
+
+        if (searchInput || statusSelect || clubSelect) {
+            const filterItems = () => {
+                const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                const status = statusSelect ? statusSelect.value.toLowerCase() : 'all';
+                const club = clubSelect ? clubSelect.value.toLowerCase() : 'all';
+                let visibleCount = 0;
+
+                items.forEach((item) => {
+                    const name = (item.getAttribute('data-student-name') || '').toLowerCase();
+                    const uid = (item.getAttribute('data-university-id') || '').toLowerCase();
+                    const itemStatus = (item.getAttribute('data-status') || '').toLowerCase();
+                    const itemClub = (item.getAttribute('data-club-name') || '').toLowerCase();
+
+                    const matchesQuery = !query || name.includes(query) || uid.includes(query);
+                    const matchesStatus = status === 'all' || itemStatus === status;
+                    const matchesClub = club === 'all' || itemClub === club;
+                    const visible = matchesQuery && matchesStatus && matchesClub;
+
+                    item.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+                });
+
+                if (noResults) {
+                    noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+                }
+            };
+
+            if (searchInput) {
+                searchInput.addEventListener('input', filterItems);
+            }
+            if (statusSelect) {
+                statusSelect.addEventListener('change', filterItems);
+            }
+            if (clubSelect) {
+                clubSelect.addEventListener('change', filterItems);
+            }
+            clearButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (searchInput) {
+                        searchInput.value = '';
+                    }
+                    if (statusSelect) {
+                        statusSelect.value = 'all';
+                    }
+                    if (clubSelect) {
+                        clubSelect.value = 'all';
+                    }
+                    filterItems();
+                    if (searchInput) {
+                        searchInput.focus();
+                    }
+                });
+            });
+        }
+
+        if (!detailModal) {
+            return;
+        }
+
+        const setText = (id, value, fallback = 'Not provided') => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.textContent = value || fallback;
+            }
+        };
+
+        const rejectToggleBtn = document.getElementById('modalRejectToggleBtn');
+        const rejectForm = document.getElementById('modalRejectForm');
+        const rejectReasonInput = document.getElementById('id_rejection_reason');
+        const rejectReasonError = document.getElementById('id_rejection_reason_error');
+        const approveForm = document.getElementById('modalApproveForm');
+        const actionNotice = document.getElementById('modalActionNotice');
+        const actionGroup = document.getElementById('modalReviewActions');
+        const statusBadge = document.getElementById('modalAppStatusBadge');
+
+        if (rejectReasonInput) {
+            rejectReasonInput.addEventListener('invalid', () => {
+                rejectReasonInput.classList.add('is-invalid');
+                rejectReasonInput.setAttribute('aria-invalid', 'true');
+                if (rejectReasonError) {
+                    rejectReasonError.textContent = 'Please provide a rejection reason before submitting.';
+                    rejectReasonError.classList.remove('d-none');
+                    rejectReasonError.classList.add('d-block');
+                }
+            });
+
+            rejectReasonInput.addEventListener('input', () => {
+                if (rejectReasonInput.validity.valid) {
+                    rejectReasonInput.classList.remove('is-invalid');
+                    rejectReasonInput.removeAttribute('aria-invalid');
+                    if (rejectReasonError) {
+                        rejectReasonError.classList.remove('d-block');
+                        rejectReasonError.classList.add('d-none');
+                    }
+                }
+            });
+        }
+
+        if (rejectToggleBtn && rejectForm) {
+            rejectToggleBtn.addEventListener('click', () => {
+                const isHidden = rejectForm.classList.contains('d-none');
+                rejectForm.classList.toggle('d-none', !isHidden);
+                rejectToggleBtn.setAttribute('aria-expanded', String(isHidden));
+                if (isHidden && rejectReasonInput) {
+                    rejectReasonInput.focus();
+                }
+            });
+        }
+
+        detailModal.addEventListener('show.bs.modal', (event) => {
+            const trigger = event.relatedTarget;
+            if (!trigger) {
+                return;
+            }
+
+            const statusLabel = trigger.getAttribute('data-app-status') || 'Pending';
+            const statusKey = (trigger.getAttribute('data-app-status-key') || statusLabel).toLowerCase();
+            const approveUrl = trigger.getAttribute('data-approve-url') || '';
+            const rejectUrl = trigger.getAttribute('data-reject-url') || '';
+
+            setText('modalStudentName', trigger.getAttribute('data-student-name'), 'Student');
+            setText('modalUniversityId', trigger.getAttribute('data-university-id'));
+            setText('modalDepartmentYear', trigger.getAttribute('data-department-year'));
+            setText('modalClubName', trigger.getAttribute('data-club-name'));
+            setText('modalSubmittedAt', trigger.getAttribute('data-submitted-at'), 'Not available');
+            setText('modalMotivation', trigger.getAttribute('data-motivation'), 'No motivation provided.');
+
+            if (statusBadge) {
+                statusBadge.textContent = statusLabel;
+                statusBadge.className = 'app-status-badge';
+                if (statusKey === 'approved') {
+                    statusBadge.classList.add('app-status-success');
+                } else if (statusKey === 'rejected') {
+                    statusBadge.classList.add('app-status-danger');
+                } else {
+                    statusBadge.classList.add('app-status-warning');
+                }
+            }
+
+            if (rejectForm && rejectToggleBtn) {
+                rejectForm.classList.add('d-none');
+                rejectToggleBtn.setAttribute('aria-expanded', 'false');
+            }
+            if (rejectReasonInput) {
+                rejectReasonInput.value = '';
+                rejectReasonInput.classList.remove('is-invalid');
+                rejectReasonInput.removeAttribute('aria-invalid');
+            }
+            if (rejectReasonError) {
+                rejectReasonError.classList.remove('d-block');
+                rejectReasonError.classList.add('d-none');
+            }
+
+            const isPending = statusKey === 'pending';
+            if (actionGroup) {
+                actionGroup.classList.toggle('d-none', !isPending);
+            }
+
+            if (approveForm) {
+                const canApprove = isPending && approveUrl;
+                approveForm.setAttribute('action', approveUrl || '#');
+                const btn = approveForm.querySelector('button[type="submit"]');
+                if (btn) {
+                    btn.disabled = !canApprove;
+                }
+            }
+
+            if (rejectForm) {
+                const canReject = isPending && rejectUrl;
+                rejectForm.setAttribute('action', rejectUrl || '#');
+                const btn = rejectForm.querySelector('button[type="submit"]');
+                if (btn) {
+                    btn.disabled = !canReject;
+                }
+            }
+
+            if (actionNotice) {
+                const missingRoutes = isPending && (!approveUrl || !rejectUrl);
+                actionNotice.classList.toggle('d-none', !missingRoutes);
+            }
+        });
     },
 
     /**

@@ -1,0 +1,319 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Application Review | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Expected Django context variables (to be supplied by backend officer views):
+  - applications: iterable of application objects with:
+      student (full_name, university_id, department, study_year) or student_name / university_id / department / study_year
+      club (name) or club_name
+      motivation, submitted_at / created_at, status ('pending', 'approved', 'rejected'), get_status_display
+      optional approve_url, reject_url
+  - pending_count, approved_count, rejected_count
+  - selected_club (optional club object or name)
+  - authorized_clubs (optional iterable of clubs when officer manages multiple clubs)
+  - dashboard_url (optional URL to return to dashboard)
+  - active_page ('applications' or 'review')
+#}
+
+{# Page Header #}
+<div class="dashboard-page-header">
+    <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h1 class="page-title mb-0">Application Review</h1>
+            {% if selected_club %}
+            <span class="app-status-badge app-status-brand">{% firstof selected_club.name selected_club %}</span>
+            {% endif %}
+        </div>
+        <p class="text-muted mb-0">
+            Review student membership applications submitted to your clubs.
+        </p>
+    </div>
+
+    {% if dashboard_url and dashboard_url != '#' %}
+    <a href="{{ dashboard_url }}" class="btn-app-secondary">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        <span>Back to Dashboard</span>
+    </a>
+    {% endif %}
+</div>
+
+{# Summary Cards #}
+<section class="row g-3 g-lg-4 mb-4" aria-label="Application summary">
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-amber" aria-hidden="true">
+                <i class="bi bi-hourglass-split"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Pending Applications</div>
+                <div class="stat-card-value">{{ pending_count|default:0 }}</div>
+                <div class="text-muted small">Awaiting officer decision</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                <i class="bi bi-check-circle"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Approved Applications</div>
+                <div class="stat-card-value">{{ approved_count|default:0 }}</div>
+                <div class="text-muted small">Accepted members</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                <i class="bi bi-x-circle"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Rejected Applications</div>
+                <div class="stat-card-value">{{ rejected_count|default:0 }}</div>
+                <div class="text-muted small">Declined requests</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Search & Filters #}
+<section class="surface-card p-3 mb-4" aria-label="Search and filter applications">
+    <div class="row g-2 align-items-center">
+        <div class="col-12 {% if authorized_clubs|length > 1 %}col-lg-5{% else %}col-md-7{% endif %}">
+            <div class="club-search-wrap">
+                <label for="reviewSearchInput" class="visually-hidden">Search by student name or university ID</label>
+                <i class="bi bi-search club-search-icon" aria-hidden="true"></i>
+                <input
+                    type="search"
+                    id="reviewSearchInput"
+                    class="form-control app-form-control club-search-input"
+                    placeholder="Search by student name or university ID..."
+                    autocomplete="off"
+                    data-review-search>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 {% if authorized_clubs|length > 1 %}col-lg-3{% else %}col-md-3{% endif %}">
+            <label for="reviewStatusFilter" class="visually-hidden">Filter by status</label>
+            <select id="reviewStatusFilter" class="form-select app-form-control" data-review-status>
+                <option value="all">All statuses</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+            </select>
+        </div>
+
+        {% if authorized_clubs|length > 1 %}
+        <div class="col-12 col-sm-6 col-lg-2">
+            <label for="reviewClubFilter" class="visually-hidden">Filter by club</label>
+            <select id="reviewClubFilter" class="form-select app-form-control" data-review-club>
+                <option value="all">All clubs</option>
+                {% for club_item in authorized_clubs %}
+                <option value="{% firstof club_item.name club_item %}">{% firstof club_item.name club_item %}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+
+        <div class="col-12 col-lg-2 d-grid d-lg-flex justify-content-lg-end">
+            <button type="button" class="btn-app-secondary w-100" data-review-clear>
+                Clear filters
+            </button>
+        </div>
+    </div>
+</section>
+
+{# Application List #}
+<section aria-label="Submitted applications">
+    <div class="d-grid gap-3" id="reviewApplicationsList">
+        {% for application in applications %}
+        {% firstof application.student.full_name application.student_name 'Student' as app_student_name %}
+        {% firstof application.student.university_id application.university_id 'Not provided' as app_university_id %}
+        {% firstof application.club.name application.club_name 'Club' as app_club_name %}
+        {% firstof application.status 'pending' as app_status_key %}
+        {% firstof application.get_status_display application.status 'Pending' as app_status_label %}
+        <article
+            class="surface-card p-4"
+            data-review-item
+            data-student-name="{{ app_student_name|lower }}"
+            data-university-id="{{ app_university_id|lower }}"
+            data-status="{{ app_status_key|lower }}"
+            data-club-name="{{ app_club_name|lower }}">
+            <div class="d-flex flex-column flex-md-row align-items-start justify-content-between gap-3">
+                <div class="min-w-0 flex-grow-1">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <h2 class="h6 mb-0">{{ app_student_name }}</h2>
+                        <span class="app-status-badge app-status-info">{{ app_university_id }}</span>
+                        <span class="app-status-badge {% if app_status_key|lower == 'approved' %}app-status-success{% elif app_status_key|lower == 'rejected' %}app-status-danger{% else %}app-status-warning{% endif %}">
+                            {{ app_status_label }}
+                        </span>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-3 text-muted small mb-2">
+                        <span><i class="bi bi-compass me-1" aria-hidden="true"></i>{{ app_club_name }}</span>
+                        {% if application.student.department or application.department %}
+                        <span>
+                            <i class="bi bi-building me-1" aria-hidden="true"></i>{% firstof application.student.department application.department %}{% if application.student.study_year or application.study_year %} &middot; Year {% firstof application.student.study_year application.study_year %}{% endif %}
+                        </span>
+                        {% elif application.student.study_year or application.study_year %}
+                        <span><i class="bi bi-mortarboard me-1" aria-hidden="true"></i>Year {% firstof application.student.study_year application.study_year %}</span>
+                        {% endif %}
+                        {% if application.submitted_at %}
+                        <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Submitted {{ application.submitted_at|date:"M j, Y" }}</span>
+                        {% elif application.created_at %}
+                        <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Submitted {{ application.created_at|date:"M j, Y" }}</span>
+                        {% endif %}
+                    </div>
+
+                    {% if application.motivation %}
+                    <p class="text-muted small mb-0">{{ application.motivation|truncatewords:24 }}</p>
+                    {% endif %}
+                </div>
+
+                <div class="flex-shrink-0">
+                    <button
+                        type="button"
+                        class="btn-app-secondary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#applicationDetailModal"
+                        data-student-name="{{ app_student_name }}"
+                        data-university-id="{{ app_university_id }}"
+                        data-department-year="{% if application.student.department or application.department %}{% firstof application.student.department application.department %}{% if application.student.study_year or application.study_year %} &middot; Year {% firstof application.student.study_year application.study_year %}{% endif %}{% elif application.student.study_year or application.study_year %}Year {% firstof application.student.study_year application.study_year %}{% endif %}"
+                        data-club-name="{{ app_club_name }}"
+                        data-submitted-at="{% if application.submitted_at %}{{ application.submitted_at|date:'M j, Y' }}{% elif application.created_at %}{{ application.created_at|date:'M j, Y' }}{% endif %}"
+                        data-app-status="{{ app_status_label }}"
+                        data-app-status-key="{{ app_status_key|lower }}"
+                        data-motivation="{{ application.motivation|default:'' }}"
+                        data-approve-url="{{ application.approve_url|default:'' }}"
+                        data-reject-url="{{ application.reject_url|default:'' }}">
+                        <i class="bi bi-eye" aria-hidden="true"></i>
+                        <span>View Details</span>
+                    </button>
+                </div>
+            </div>
+        </article>
+        {% empty %}
+        <div class="surface-card empty-state">
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-inbox"></i>
+            </span>
+            <h2 class="h6 mb-0">No applications in the review queue</h2>
+            <p class="text-muted small mb-0">Student membership requests for your clubs will appear here.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    {# Filter No-Results State #}
+    <div id="reviewNoResults" class="surface-card empty-state d-none mt-3" role="status" aria-live="polite">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-search"></i>
+        </span>
+        <h2 class="h6 mb-0">No matching applications found</h2>
+        <p class="text-muted small mb-2">Try adjusting your search or filter criteria.</p>
+        <button type="button" class="btn-app-secondary" data-review-clear>Clear filters</button>
+    </div>
+</section>
+
+{# Accessible Application Details & Review Actions Modal #}
+<div class="modal fade" id="applicationDetailModal" tabindex="-1" aria-labelledby="applicationDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 class="modal-title h5 mb-1" id="applicationDetailModalLabel">Application Details</h2>
+                    <span id="modalAppStatusBadge" class="app-status-badge app-status-warning">Pending</span>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <dl class="row g-3 mb-4">
+                    <div class="col-12 col-sm-6">
+                        <dt class="text-muted small fw-medium">Student name</dt>
+                        <dd id="modalStudentName" class="fw-semibold text-ink mb-0"></dd>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <dt class="text-muted small fw-medium">University ID</dt>
+                        <dd id="modalUniversityId" class="fw-semibold text-ink mb-0"></dd>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <dt class="text-muted small fw-medium">Department &amp; Study Year</dt>
+                        <dd id="modalDepartmentYear" class="fw-semibold text-ink mb-0"></dd>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <dt class="text-muted small fw-medium">Club</dt>
+                        <dd id="modalClubName" class="fw-semibold text-ink mb-0"></dd>
+                    </div>
+                    <div class="col-12">
+                        <dt class="text-muted small fw-medium">Submitted</dt>
+                        <dd id="modalSubmittedAt" class="fw-semibold text-ink mb-0"></dd>
+                    </div>
+                </dl>
+
+                <div class="mb-4">
+                    <h3 class="h6 mb-2">Motivation Statement</h3>
+                    <div id="modalMotivation" class="membership-reason-box text-ink club-detail-prose"></div>
+                </div>
+
+                {# Review Actions (Pending Only) #}
+                <div id="modalReviewActions">
+                    <div id="modalActionNotice" class="alert alert-info small mb-3 d-none" role="status">
+                        Approval and rejection actions are pending backend endpoint integration.
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <form id="modalApproveForm" method="post" action="#">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-app-primary">
+                                <i class="bi bi-check-lg" aria-hidden="true"></i>
+                                <span>Approve Application</span>
+                            </button>
+                        </form>
+
+                        <button
+                            type="button"
+                            id="modalRejectToggleBtn"
+                            class="btn-app-secondary"
+                            aria-expanded="false"
+                            aria-controls="modalRejectForm">
+                            <i class="bi bi-x-lg" aria-hidden="true"></i>
+                            <span>Reject Application</span>
+                        </button>
+                    </div>
+
+                    <form id="modalRejectForm" method="post" action="#" class="d-none border-top pt-3">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label for="id_rejection_reason" class="form-label fw-medium">
+                                Rejection reason
+                            </label>
+                            <textarea
+                                class="form-control app-form-control"
+                                id="id_rejection_reason"
+                                name="rejection_reason"
+                                rows="3"
+                                maxlength="500"
+                                placeholder="Provide a clear reason for declining this application..."
+                                aria-describedby="id_rejection_reason_error"
+                                required></textarea>
+                            <div id="id_rejection_reason_error" class="invalid-feedback d-none" aria-live="polite"></div>
+                        </div>
+                        <button type="submit" class="btn btn-danger">
+                            Confirm Rejection
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn-app-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
