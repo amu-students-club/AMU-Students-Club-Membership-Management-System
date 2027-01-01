@@ -15,6 +15,55 @@ const App = {
         this.initPasswordToggles();
         this.initPasswordMatch();
         this.initIdPhotoValidation();
+        this.initClubSearch();
+    },
+
+    /**
+     * Filter club cards by name on the Discover Clubs page.
+     */
+    initClubSearch() {
+        const searchInput = document.querySelector('[data-club-search]');
+        const cards = Array.from(document.querySelectorAll('[data-club-card]'));
+        const noResults = document.getElementById('clubsNoResults');
+        const clearButtons = document.querySelectorAll('[data-club-search-clear]');
+        const inlineClearBtn = document.getElementById('clubSearchClearBtn');
+
+        if (!searchInput) {
+            return;
+        }
+
+        const filterClubs = () => {
+            const query = searchInput.value.trim().toLowerCase();
+            let visibleCount = 0;
+
+            cards.forEach((card) => {
+                const name = (card.getAttribute('data-club-name') || '').toLowerCase();
+                const matches = !query || name.includes(query);
+                card.classList.toggle('d-none', !matches);
+                if (matches) {
+                    visibleCount += 1;
+                }
+            });
+
+            if (inlineClearBtn) {
+                inlineClearBtn.classList.toggle('d-none', query.length === 0);
+            }
+
+            if (noResults) {
+                const showNoResults = cards.length > 0 && visibleCount === 0;
+                noResults.classList.toggle('d-none', !showNoResults);
+            }
+        };
+
+        searchInput.addEventListener('input', filterClubs);
+
+        clearButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                searchInput.value = '';
+                filterClubs();
+                searchInput.focus();
+            });
+        });
     },
 
     /**

@@ -1,0 +1,108 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Discover Clubs | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{# Section A: Page Heading & Club Count #}
+<div class="dashboard-page-header">
+    <div>
+        <h1 class="page-title mb-1">Discover Clubs</h1>
+        <p class="text-muted mb-0">
+            Explore student clubs across Arba Minch University and find a community that matches your interests.
+        </p>
+    </div>
+    <div class="app-date-pill">
+        <i class="bi bi-compass" aria-hidden="true"></i>
+        <span>
+            {% if total_clubs is not None %}{{ total_clubs }}{% else %}{{ clubs|length|default:0 }}{% endif %}
+            {% if total_clubs == 1 or total_clubs is None and clubs|length == 1 %}club{% else %}clubs{% endif %} available
+        </span>
+    </div>
+</div>
+
+{# Section B: Search Area #}
+<section class="surface-card p-3 mb-4" aria-label="Search clubs">
+    <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center gap-2">
+        <div class="club-search-wrap flex-grow-1">
+            <label for="clubSearchInput" class="visually-hidden">Search clubs by name</label>
+            <i class="bi bi-search club-search-icon" aria-hidden="true"></i>
+            <input
+                type="search"
+                id="clubSearchInput"
+                class="form-control app-form-control club-search-input"
+                placeholder="Search clubs by name..."
+                autocomplete="off"
+                data-club-search>
+        </div>
+        <button
+            type="button"
+            id="clubSearchClearBtn"
+            class="btn-app-secondary d-none"
+            data-club-search-clear>
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+            <span>Clear</span>
+        </button>
+    </div>
+</section>
+
+{# Section C & D: Club Directory & Empty States #}
+<section aria-label="Club directory">
+    <div class="row g-3 g-lg-4" id="clubsGrid">
+        {% for club in clubs %}
+        <div class="col-12 col-sm-6 col-xl-4" data-club-card data-club-name="{{ club.name|lower }}">
+            <article class="surface-card club-card">
+                <div class="club-card-media">
+                    {% if club.logo %}
+                    <img src="{{ club.logo.url }}" alt="{{ club.name }} logo" class="club-card-img" loading="lazy">
+                    {% else %}
+                    <div class="club-card-fallback" role="img" aria-label="{{ club.name }}">
+                        <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+                    </div>
+                    {% endif %}
+
+                    {% if club.category %}
+                    <span class="app-status-badge app-status-brand club-card-badge">{{ club.category }}</span>
+                    {% endif %}
+                </div>
+
+                <div class="club-card-body">
+                    <h2 class="h6 mb-1">{{ club.name }}</h2>
+                    <p class="text-muted small mb-3 flex-grow-1">
+                        {% if club.short_description %}{{ club.short_description|truncatewords:22 }}{% else %}Student club at Arba Minch University.{% endif %}
+                    </p>
+                    <div>
+                        {# Temporary URL placeholder until backend route names are agreed #}
+                        <a href="{{ club.detail_url|default:'#' }}" class="app-link-inline">
+                            <span>View Details</span>
+                            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </div>
+            </article>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="surface-card empty-state">
+                <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                    <i class="bi bi-compass"></i>
+                </span>
+                <h2 class="h6 mb-0">No clubs available</h2>
+                <p class="text-muted small mb-0">Active student clubs will appear here once published.</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {# Search No-Results State #}
+    <div id="clubsNoResults" class="surface-card empty-state d-none mt-3" role="status" aria-live="polite">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-search"></i>
+        </span>
+        <h2 class="h6 mb-0">No matching clubs found</h2>
+        <p class="text-muted small mb-2">Try a different club name or clear your search to view all clubs.</p>
+        <button type="button" class="btn-app-secondary" data-club-search-clear>
+            Clear search
+        </button>
+    </div>
+</section>
+{% endblock %}
