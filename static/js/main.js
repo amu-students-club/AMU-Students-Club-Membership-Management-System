@@ -16,6 +16,90 @@ const App = {
         this.initPasswordMatch();
         this.initIdPhotoValidation();
         this.initClubSearch();
+        this.initCharCounters();
+    },
+
+    /**
+     * Live character counter and min/max feedback for textareas with [data-char-count-target].
+     */
+    initCharCounters() {
+        const counters = document.querySelectorAll('[data-char-count-target]');
+        if (!counters.length) {
+            return;
+        }
+
+        counters.forEach((counter) => {
+            const targetId = counter.getAttribute('data-char-count-target');
+            const field = targetId ? document.getElementById(targetId) : null;
+            if (!field) {
+                return;
+            }
+
+            const minLen = Number(field.getAttribute('minlength')) || 0;
+            const maxLen = Number(field.getAttribute('maxlength')) || 500;
+            const errorBox = document.getElementById(`${targetId}_client_error`);
+            const serverErrorBox = document.getElementById(`${targetId}_error`);
+
+            const showClientError = (message) => {
+                field.classList.add('is-invalid');
+                field.setAttribute('aria-invalid', 'true');
+                if (errorBox) {
+                    errorBox.textContent = message;
+                    errorBox.classList.remove('d-none');
+                    errorBox.classList.add('d-block');
+                }
+            };
+
+            const clearClientError = () => {
+                if (errorBox) {
+                    errorBox.textContent = '';
+                    errorBox.classList.remove('d-block');
+                    errorBox.classList.add('d-none');
+                }
+                if (!serverErrorBox) {
+                    field.classList.remove('is-invalid');
+                    field.removeAttribute('aria-invalid');
+                }
+            };
+
+            const getValidationMessage = () => {
+                const length = field.value.length;
+                if (field.validity.valueMissing || length === 0) {
+                    return 'Please enter a motivation statement.';
+                }
+                if (field.validity.tooShort || (minLen > 0 && length < minLen)) {
+                    return `Please write at least ${minLen} characters (currently ${length}).`;
+                }
+                if (field.validity.tooLong || length > maxLen) {
+                    return `Motivation must not exceed ${maxLen} characters.`;
+                }
+                return '';
+            };
+
+            const updateCounter = () => {
+                counter.textContent = `${field.value.length} / ${maxLen}`;
+                if (field.validity.valid) {
+                    clearClientError();
+                }
+            };
+
+            updateCounter();
+
+            field.addEventListener('input', updateCounter);
+
+            field.addEventListener('blur', () => {
+                if (field.value.length > 0 && field.value.length < minLen) {
+                    showClientError(getValidationMessage());
+                }
+            });
+
+            field.addEventListener('invalid', () => {
+                const message = getValidationMessage();
+                if (message) {
+                    showClientError(message);
+                }
+            });
+        });
     },
 
     /**

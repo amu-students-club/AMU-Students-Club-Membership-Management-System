@@ -1,0 +1,228 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Apply for Membership | {{ club.name|default:'Club' }} | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{# Temporary URL placeholders (clubs_url, club_detail_url, applications_url, memberships_url, form_action) are used until backend route names are agreed. #}
+
+{# Section A: Breadcrumb & Page Heading #}
+<nav aria-label="Breadcrumb" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item">
+            <a href="{{ clubs_url|default:'#' }}">Discover Clubs</a>
+        </li>
+        <li class="breadcrumb-item">
+            <a href="{{ club_detail_url|default:'#' }}">{{ club.name|default:'Club Details' }}</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">Apply for Membership</li>
+    </ol>
+</nav>
+
+<div class="dashboard-page-header">
+    <div>
+        <h1 class="page-title mb-1">Apply for Club Membership</h1>
+        <p class="text-muted mb-0">
+            Submit your motivation statement to request membership in this student club.
+        </p>
+    </div>
+</div>
+
+{# Section B: Selected Club Information #}
+<section class="surface-card p-4 mb-4" aria-label="Selected club">
+    <div class="d-flex flex-column flex-sm-row align-items-start align-items-sm-center gap-3">
+        <div class="club-detail-logo">
+            {% if club.logo %}
+            <img src="{{ club.logo.url }}" alt="{{ club.name }} logo" class="club-detail-logo-img">
+            {% else %}
+            <div class="club-detail-logo-fallback" role="img" aria-label="{{ club.name|default:'Club' }} logo">
+                <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="min-w-0 flex-grow-1">
+            {% if club.category %}
+            <span class="app-status-badge app-status-brand mb-2">{{ club.category }}</span>
+            {% endif %}
+            <h2 class="h5 mb-1">{{ club.name|default:'Selected Club' }}</h2>
+            {% if club.short_description %}
+            <p class="text-muted small mb-0">{{ club.short_description }}</p>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<div class="row g-4 align-items-start">
+    {# Section C & E: Application States & Form #}
+    <div class="col-12 col-lg-8">
+        {% if messages %}
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} mb-3" role="alert">
+                {{ message }}
+            </div>
+            {% endfor %}
+        {% endif %}
+
+        {% if application_submitted or application_state == 'submitted' %}
+        <section class="surface-card p-4 p-md-5" aria-live="polite">
+            <div class="d-flex align-items-start gap-3 mb-3">
+                <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                    <i class="bi bi-check-circle"></i>
+                </span>
+                <div>
+                    <h2 class="h5 mb-1">Application Submitted</h2>
+                    <p class="text-muted mb-0">
+                        Your membership application for <strong>{{ club.name|default:'this club' }}</strong> has been received and is awaiting review by authorized club officers.
+                    </p>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <a href="{{ applications_url|default:'#' }}" class="btn-app-primary">View My Applications</a>
+                <a href="{{ club_detail_url|default:'#' }}" class="btn-app-secondary">Return to Club</a>
+            </div>
+        </section>
+
+        {% elif has_pending_application or application_state == 'pending' %}
+        <section class="surface-card p-4 p-md-5" aria-live="polite">
+            <div class="d-flex align-items-start gap-3 mb-3">
+                <span class="app-icon-tile app-tile-amber" aria-hidden="true">
+                    <i class="bi bi-hourglass-split"></i>
+                </span>
+                <div>
+                    <h2 class="h5 mb-1">Application Already Pending</h2>
+                    <p class="text-muted mb-0">
+                        You already have a pending membership application for <strong>{{ club.name|default:'this club' }}</strong>. Only one pending application per club is allowed at a time.
+                    </p>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <a href="{{ applications_url|default:'#' }}" class="btn-app-primary">Check Application Status</a>
+                <a href="{{ club_detail_url|default:'#' }}" class="btn-app-secondary">Return to Club</a>
+            </div>
+        </section>
+
+        {% elif is_member or application_state == 'member' %}
+        <section class="surface-card p-4 p-md-5" aria-live="polite">
+            <div class="d-flex align-items-start gap-3 mb-3">
+                <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                    <i class="bi bi-person-check"></i>
+                </span>
+                <div>
+                    <h2 class="h5 mb-1">Already a Club Member</h2>
+                    <p class="text-muted mb-0">
+                        You are already an active member of <strong>{{ club.name|default:'this club' }}</strong>.
+                    </p>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <a href="{{ memberships_url|default:'#' }}" class="btn-app-primary">View My Memberships</a>
+                <a href="{{ club_detail_url|default:'#' }}" class="btn-app-secondary">Return to Club</a>
+            </div>
+        </section>
+
+        {% elif is_eligible is False or application_state == 'ineligible' %}
+        <section class="surface-card p-4 p-md-5" aria-live="polite">
+            <div class="d-flex align-items-start gap-3 mb-3">
+                <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                    <i class="bi bi-exclamation-circle"></i>
+                </span>
+                <div>
+                    <h2 class="h5 mb-1">Not Eligible to Apply</h2>
+                    <p class="text-muted mb-0">
+                        Only verified active students may submit membership applications. Please check your account verification status or contact Student Affairs.
+                    </p>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <a href="{{ club_detail_url|default:'#' }}" class="btn-app-secondary">Return to Club</a>
+            </div>
+        </section>
+
+        {% else %}
+        <section class="surface-card p-4 p-md-5" aria-labelledby="application-form-heading">
+            <h2 id="application-form-heading" class="h5 mb-3">Membership Application Form</h2>
+
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger mb-3" role="alert">
+                {% for error in form.non_field_errors %}
+                    <div>{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <form method="post" action="{{ form_action|default:'' }}" data-application-form>
+                {% csrf_token %}
+
+                <div class="mb-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <label for="id_motivation" class="form-label fw-medium mb-0">
+                            Motivation statement
+                        </label>
+                        <span
+                            id="id_motivation_count"
+                            class="small text-muted fw-medium"
+                            data-char-count-target="id_motivation"
+                            aria-live="polite">
+                            0 / 500
+                        </span>
+                    </div>
+
+                    <textarea
+                        class="form-control app-form-control {% if form.motivation.errors %}is-invalid{% endif %}"
+                        id="id_motivation"
+                        name="motivation"
+                        rows="6"
+                        minlength="20"
+                        maxlength="500"
+                        placeholder="Explain why you want to join this club, what interests you about its activities, and how you hope to contribute..."
+                        aria-describedby="id_motivation_help id_motivation_client_error{% if form.motivation.errors %} id_motivation_error{% endif %}"
+                        {% if form.motivation.errors %}aria-invalid="true"{% endif %}
+                        required>{{ form.motivation.value|default:'' }}</textarea>
+
+                    <div id="id_motivation_help" class="form-text">
+                        Required: 20&ndash;500 characters. Share why you want to join, what interests you, and how you plan to contribute.
+                    </div>
+
+                    <div id="id_motivation_client_error" class="invalid-feedback d-none" aria-live="polite"></div>
+
+                    {% if form.motivation.errors %}
+                    <div id="id_motivation_error" class="invalid-feedback d-block">
+                        {% for error in form.motivation.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex flex-column flex-sm-row gap-2">
+                    <button type="submit" class="btn-app-primary">
+                        <i class="bi bi-send" aria-hidden="true"></i>
+                        <span>Submit Application</span>
+                    </button>
+                    <a href="{{ club_detail_url|default:'#' }}" class="btn-app-secondary">
+                        Cancel and return to club
+                    </a>
+                </div>
+            </form>
+        </section>
+        {% endif %}
+    </div>
+
+    {# Section D: Application Guidelines #}
+    <aside class="col-12 col-lg-4" aria-labelledby="guidelines-heading">
+        <div class="surface-card p-4">
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                    <i class="bi bi-info-circle"></i>
+                </span>
+                <h2 id="guidelines-heading" class="h6 mb-0">Application Guidelines</h2>
+            </div>
+
+            <ul class="text-muted small ps-3 mb-0 d-grid gap-2">
+                <li>Provide genuine reasons for wanting to join and how you plan to participate.</li>
+                <li>Submitting an application does not automatically guarantee membership.</li>
+                <li>Authorized club officers review each application before approval.</li>
+                <li>You can track your application status anytime from the Applications page.</li>
+            </ul>
+        </div>
+    </aside>
+</div>
+{% endblock %}
