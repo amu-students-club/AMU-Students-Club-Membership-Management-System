@@ -1,0 +1,231 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Attendance Management | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Proposed backend context contract (subject to backend confirmation):
+  - event: selected event object (title/name, date, location)
+  - club: optional selected club object or name
+  - dashboard_url, events_url: optional return URLs (rendered only when supplied)
+  - attendance_records: iterable of attendance records with:
+      student (full_name or user.get_full_name, university_id, department)
+      status ('present', 'absent', 'not_marked'), get_status_display
+      optional marked_at, record_url
+  - total_students_count, present_count, absent_count, not_marked_count
+  - attendance_status: optional current attendance state label
+  - active_page: 'attendance'
+#}
+
+{# Header #}
+<div class="dashboard-page-header">
+    <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h1 class="page-title mb-0">Attendance Management</h1>
+            {% if club %}
+            <span class="app-status-badge app-status-brand">{% firstof club.name club %}</span>
+            {% endif %}
+            {% if attendance_status %}
+            <span class="app-status-badge app-status-info">{{ attendance_status }}</span>
+            {% endif %}
+        </div>
+        <p class="fw-semibold text-ink mb-1">
+            {% firstof event.title event.name 'Selected Event' %}
+        </p>
+        {% if event.date or event.location %}
+        <div class="d-flex flex-wrap align-items-center gap-3 text-muted small">
+            {% if event.date %}
+            <span>
+                <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{% if event.date|date:"M j, Y" %}{{ event.date|date:"M j, Y" }}{% else %}{{ event.date }}{% endif %}
+            </span>
+            {% endif %}
+            {% if event.location %}
+            <span class="min-w-0 text-break">
+                <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ event.location }}
+            </span>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        {% if events_url and events_url != '#' %}
+        <a href="{{ events_url }}" class="btn-app-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Back to Events</span>
+        </a>
+        {% endif %}
+        {% if dashboard_url and dashboard_url != '#' %}
+        <a href="{{ dashboard_url }}" class="btn-app-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Back to Club Dashboard</span>
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+{# Summary Cards #}
+<section class="row g-3 g-lg-4 mb-4" aria-label="Attendance summary">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-people"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Total Students</div>
+                <div class="stat-card-value">{{ total_students_count|default:0 }}</div>
+                <div class="text-muted small">Expected roster</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                <i class="bi bi-check-circle"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Present</div>
+                <div class="stat-card-value">{{ present_count|default:0 }}</div>
+                <div class="text-muted small">Marked attended</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                <i class="bi bi-x-circle"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Absent</div>
+                <div class="stat-card-value">{{ absent_count|default:0 }}</div>
+                <div class="text-muted small">Marked absent</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-amber" aria-hidden="true">
+                <i class="bi bi-dash-circle"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Not Marked</div>
+                <div class="stat-card-value">{{ not_marked_count|default:0 }}</div>
+                <div class="text-muted small">Pending check-in</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Attendance Controls #}
+<section class="surface-card p-3 mb-4" aria-label="Search and filter attendance">
+    <div class="row g-2 align-items-center">
+        <div class="col-12 col-md-7">
+            <div class="club-search-wrap">
+                <label for="attendanceSearchInput" class="visually-hidden">Search by student name or university ID</label>
+                <i class="bi bi-search club-search-icon" aria-hidden="true"></i>
+                <input
+                    type="search"
+                    id="attendanceSearchInput"
+                    class="form-control app-form-control club-search-input"
+                    placeholder="Search by student name or university ID..."
+                    autocomplete="off"
+                    data-attendance-search>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-md-3">
+            <label for="attendanceStatusFilter" class="visually-hidden">Filter by attendance status</label>
+            <select id="attendanceStatusFilter" class="form-select app-form-control" data-attendance-status>
+                <option value="all">All statuses</option>
+                <option value="present">Present</option>
+                <option value="absent">Absent</option>
+                <option value="not_marked">Not Marked</option>
+            </select>
+        </div>
+
+        <div class="col-12 col-sm-6 col-md-2 d-grid">
+            <button type="button" class="btn-app-secondary w-100" data-attendance-clear>
+                Clear filters
+            </button>
+        </div>
+    </div>
+</section>
+
+{# Attendance Table #}
+<section aria-label="Attendance records">
+    {% if attendance_records %}
+    <div class="surface-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Student Name</th>
+                        <th scope="col">University ID</th>
+                        <th scope="col">Department</th>
+                        <th scope="col">Attendance Status</th>
+                        <th scope="col">Marked Time</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in attendance_records %}
+                    {% firstof record.student.full_name record.student.user.get_full_name record.student_name 'Student' as a_name %}
+                    {% firstof record.student.university_id record.university_id 'Not provided' as a_uid %}
+                    {% firstof record.status 'not_marked' as a_status_key %}
+                    {% firstof record.get_status_display record.status 'Not Marked' as a_status_label %}
+                    <tr
+                        data-attendance-item
+                        data-student-name="{{ a_name|lower }}"
+                        data-university-id="{{ a_uid|lower }}"
+                        data-status="{{ a_status_key|lower }}">
+                        <td class="fw-semibold text-ink">{{ a_name }}</td>
+                        <td class="text-muted">{{ a_uid }}</td>
+                        <td class="text-muted">{% firstof record.student.department record.department 'Not provided' %}</td>
+                        <td>
+                            <span class="app-status-badge {% if a_status_key|lower == 'present' %}app-status-success{% elif a_status_key|lower == 'absent' %}app-status-danger{% else %}app-status-warning{% endif %}">
+                                {{ a_status_label }}
+                            </span>
+                        </td>
+                        <td class="text-muted">
+                            {% if record.marked_at %}
+                                {% if record.marked_at|date:"M j, Y g:i A" %}{{ record.marked_at|date:"M j, Y g:i A" }}{% else %}{{ record.marked_at }}{% endif %}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if record.record_url and record.record_url != '#' %}
+                            <a href="{{ record.record_url }}" class="app-link-inline">Update</a>
+                            {% else %}
+                            <span class="text-muted small">&mdash;</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="attendanceNoResults" class="surface-card empty-state d-none mt-3" role="status" aria-live="polite">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-search"></i>
+        </span>
+        <h2 class="h6 mb-0">No matching attendance records found</h2>
+        <p class="text-muted small mb-2">Try a different student name, university ID, or attendance status filter.</p>
+        <button type="button" class="btn-app-secondary" data-attendance-clear>Clear filters</button>
+    </div>
+    {% else %}
+    <div class="surface-card empty-state">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-clipboard-check"></i>
+        </span>
+        <h2 class="h6 mb-0">No attendance records available</h2>
+        <p class="text-muted small mb-0">Attendance records for this event will appear here once generated.</p>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

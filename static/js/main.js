@@ -20,6 +20,69 @@ const App = {
         this.initApplicationReview();
         this.initClubMembersFilter();
         this.initManageEvents();
+        this.initAttendanceManagement();
+    },
+
+    /**
+     * Filter event attendance records by student name, university ID, and attendance status.
+     */
+    initAttendanceManagement() {
+        const searchInput = document.querySelector('[data-attendance-search]');
+        const statusSelect = document.querySelector('[data-attendance-status]');
+        const clearButtons = document.querySelectorAll('[data-attendance-clear]');
+        const items = Array.from(document.querySelectorAll('[data-attendance-item]'));
+        const noResults = document.getElementById('attendanceNoResults');
+
+        if ((!searchInput && !statusSelect) || !items.length) {
+            return;
+        }
+
+        const filterAttendance = () => {
+            const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+            const status = statusSelect ? statusSelect.value.toLowerCase() : 'all';
+            let visibleCount = 0;
+
+            items.forEach((item) => {
+                const name = (item.getAttribute('data-student-name') || '').toLowerCase();
+                const uid = (item.getAttribute('data-university-id') || '').toLowerCase();
+                const itemStatus = (item.getAttribute('data-status') || '').toLowerCase();
+
+                const matchesQuery = !query || name.includes(query) || uid.includes(query);
+                const matchesStatus = status === 'all' || itemStatus === status;
+                const visible = matchesQuery && matchesStatus;
+
+                item.classList.toggle('d-none', !visible);
+                if (visible) {
+                    visibleCount += 1;
+                }
+            });
+
+            if (noResults) {
+                noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+            }
+        };
+
+        if (searchInput) {
+            searchInput.addEventListener('input', filterAttendance);
+        }
+        if (statusSelect) {
+            statusSelect.addEventListener('change', filterAttendance);
+        }
+
+        clearButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (searchInput) {
+                    searchInput.value = '';
+                }
+                if (statusSelect) {
+                    statusSelect.value = 'all';
+                }
+                filterAttendance();
+                if (searchInput) {
+                    searchInput.focus();
+                }
+            });
+        });
     },
 
     /**
