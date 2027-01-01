@@ -1,0 +1,271 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Manage Club Events | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Expected Django context variables (to be supplied by backend officer views):
+  - club / selected_club: optional club object or name
+  - dashboard_url, create_event_url (optional URLs; rendered only when provided)
+  - total_events_count, upcoming_events_count, past_events_count, draft_events_count (optional)
+  - event_categories (optional iterable of category/type strings or objects)
+  - events: iterable of event objects with:
+      title / name, club (name) / club_name, date, start_time / time, end_time
+      location, short_description / description
+      status ('upcoming', 'ongoing', 'completed', 'cancelled', 'draft') / get_status_display
+      optional category, detail_url, edit_url
+  - active_page ('events' or 'manage_events')
+#}
+
+{# Section A: Page Header #}
+<div class="dashboard-page-header">
+    <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h1 class="page-title mb-0">Manage Club Events</h1>
+            {% if club or selected_club %}
+            <span class="app-status-badge app-status-brand">{% firstof club.name selected_club.name selected_club club %}</span>
+            {% endif %}
+        </div>
+        <p class="text-muted mb-0">
+            View, filter, and manage upcoming, ongoing, draft, and past events for your club.
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        {% if dashboard_url and dashboard_url != '#' %}
+        <a href="{{ dashboard_url }}" class="btn-app-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Back to Club Dashboard</span>
+        </a>
+        {% endif %}
+
+        {% if create_event_url and create_event_url != '#' %}
+        <a href="{{ create_event_url }}" class="btn-app-primary">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            <span>Create Event</span>
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+{# Section B: Summary Cards #}
+<section class="row g-3 g-lg-4 mb-4" aria-label="Event summary">
+    <div class="col-12 col-sm-6 {% if draft_events_count is not None %}col-xl-3{% else %}col-lg-4{% endif %}">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-calendar3"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Total Events</div>
+                <div class="stat-card-value">{{ total_events_count|default:0 }}</div>
+                <div class="text-muted small">All club events</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 {% if draft_events_count is not None %}col-xl-3{% else %}col-lg-4{% endif %}">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                <i class="bi bi-calendar-event"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Upcoming Events</div>
+                <div class="stat-card-value">{{ upcoming_events_count|default:0 }}</div>
+                <div class="text-muted small">Scheduled ahead</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 {% if draft_events_count is not None %}col-xl-3{% else %}col-lg-4{% endif %}">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                <i class="bi bi-clock-history"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Past Events</div>
+                <div class="stat-card-value">{{ past_events_count|default:0 }}</div>
+                <div class="text-muted small">Completed &amp; archived</div>
+            </div>
+        </div>
+    </div>
+
+    {% if draft_events_count is not None %}
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-amber" aria-hidden="true">
+                <i class="bi bi-file-earmark-text"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Draft Events</div>
+                <div class="stat-card-value">{{ draft_events_count }}</div>
+                <div class="text-muted small">Not yet published</div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+{# Section C: Search & Filters #}
+<section class="surface-card p-3 mb-4" aria-label="Search and filter club events">
+    <div class="row g-2 align-items-center">
+        <div class="col-12 {% if event_categories %}col-lg-5{% else %}col-md-7{% endif %}">
+            <div class="club-search-wrap">
+                <label for="manageEventsSearch" class="visually-hidden">Search by event title</label>
+                <i class="bi bi-search club-search-icon" aria-hidden="true"></i>
+                <input
+                    type="search"
+                    id="manageEventsSearch"
+                    class="form-control app-form-control club-search-input"
+                    placeholder="Search by event title..."
+                    autocomplete="off"
+                    data-manage-events-search>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 {% if event_categories %}col-lg-3{% else %}col-md-3{% endif %}">
+            <label for="manageEventsStatus" class="visually-hidden">Filter by event status</label>
+            <select id="manageEventsStatus" class="form-select app-form-control" data-manage-events-status>
+                <option value="all">All statuses</option>
+                <option value="upcoming">Upcoming</option>
+                <option value="ongoing">Ongoing</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+                <option value="draft">Draft</option>
+            </select>
+        </div>
+
+        {% if event_categories %}
+        <div class="col-12 col-sm-6 col-lg-2">
+            <label for="manageEventsCategory" class="visually-hidden">Filter by event category</label>
+            <select id="manageEventsCategory" class="form-select app-form-control" data-manage-events-category>
+                <option value="all">All categories</option>
+                {% for cat in event_categories %}
+                {% firstof cat.name cat as cat_label %}
+                <option value="{{ cat_label|lower }}">{{ cat_label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+
+        <div class="col-12 col-lg-2 d-grid">
+            <button type="button" class="btn-app-secondary w-100" data-manage-events-clear>
+                Clear filters
+            </button>
+        </div>
+    </div>
+</section>
+
+{# Section D & E: Event Listing & Conditional Actions #}
+<section aria-label="Club events list">
+    <div class="row g-3 g-lg-4" id="manageEventsGrid">
+        {% for event in events %}
+        {% firstof event.title event.name 'Untitled Event' as ev_title %}
+        {% firstof event.status 'upcoming' as ev_status_key %}
+        {% firstof event.get_status_display event.status 'Upcoming' as ev_status_label %}
+        <div
+            class="col-12 col-md-6"
+            data-manage-event-item
+            data-event-title="{{ ev_title|lower }}"
+            data-event-status="{{ ev_status_key|lower }}"
+            data-event-category="{{ event.category|default:''|lower }}">
+            <article class="surface-card {% if ev_status_key|lower == 'completed' or ev_status_key|lower == 'cancelled' %}event-card-past{% endif %} p-4 h-100 d-flex flex-column justify-content-between gap-3">
+                <div>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                        <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+                            {% if event.club or event.club_name %}
+                            <span class="small fw-semibold text-ink text-truncate">
+                                <i class="bi bi-compass me-1" aria-hidden="true"></i>{% firstof event.club.name event.club_name event.club %}
+                            </span>
+                            {% endif %}
+                            {% if event.category %}
+                            <span class="app-status-badge app-status-brand">{{ event.category }}</span>
+                            {% endif %}
+                        </div>
+
+                        <span class="app-status-badge {% if ev_status_key|lower == 'upcoming' or ev_status_key|lower == 'ongoing' %}app-status-success{% elif ev_status_key|lower == 'cancelled' %}app-status-danger{% elif ev_status_key|lower == 'draft' %}app-status-warning{% else %}app-status-info{% endif %} flex-shrink-0">
+                            {{ ev_status_label }}
+                        </span>
+                    </div>
+
+                    <div class="d-flex align-items-start gap-3 mb-3">
+                        <span class="date-tile {% if ev_status_key|lower == 'completed' or ev_status_key|lower == 'cancelled' %}date-tile-muted{% endif %}" aria-hidden="true">
+                            <span class="date-tile-month">{% if event.date and event.date|date:"M" %}{{ event.date|date:"M" }}{% else %}--{% endif %}</span>
+                            <span class="date-tile-day">{% if event.date and event.date|date:"j" %}{{ event.date|date:"j" }}{% else %}--{% endif %}</span>
+                        </span>
+
+                        <div class="min-w-0 flex-grow-1">
+                            <h2 class="h6 mb-1">{{ ev_title }}</h2>
+                            <div class="d-flex flex-wrap align-items-center gap-3 text-muted small">
+                                {% if event.date %}
+                                <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{% if event.date|date:"M j, Y" %}{{ event.date|date:"M j, Y" }}{% else %}{{ event.date }}{% endif %}</span>
+                                {% endif %}
+                                {% if event.start_time or event.time or event.end_time %}
+                                <span>
+                                    <i class="bi bi-clock me-1" aria-hidden="true"></i>{% if event.start_time or event.time %}{% if event.start_time %}{% if event.start_time|time:"g:i A" %}{{ event.start_time|time:"g:i A" }}{% else %}{{ event.start_time }}{% endif %}{% else %}{% if event.time|time:"g:i A" %}{{ event.time|time:"g:i A" }}{% else %}{{ event.time }}{% endif %}{% endif %}{% if event.end_time %} &ndash; {% if event.end_time|time:"g:i A" %}{{ event.end_time|time:"g:i A" }}{% else %}{{ event.end_time }}{% endif %}{% endif %}{% else %}Ends {% if event.end_time|time:"g:i A" %}{{ event.end_time|time:"g:i A" }}{% else %}{{ event.end_time }}{% endif %}{% endif %}
+                                </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if event.short_description %}
+                    <p class="text-muted small mb-2">{{ event.short_description|truncatewords:24 }}</p>
+                    {% elif event.description %}
+                    <p class="text-muted small mb-2">{{ event.description|truncatewords:24 }}</p>
+                    {% endif %}
+                </div>
+
+                {% if event.location or event.edit_url or event.detail_url %}
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
+                    {% if event.location %}
+                    <span class="text-muted small min-w-0 text-break">
+                        <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ event.location }}
+                    </span>
+                    {% else %}
+                    <span></span>
+                    {% endif %}
+
+                    <div class="d-flex flex-wrap align-items-center gap-3 flex-shrink-0">
+                        {% if event.edit_url and event.edit_url != '#' %}
+                        <a href="{{ event.edit_url }}" class="app-link-inline">
+                            <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                            <span>Edit Event</span>
+                        </a>
+                        {% endif %}
+                        {% if event.detail_url and event.detail_url != '#' %}
+                        <a href="{{ event.detail_url }}" class="app-link-inline">
+                            <span>View Details</span>
+                            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </article>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="surface-card empty-state">
+                <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                    <i class="bi bi-calendar-x"></i>
+                </span>
+                <h2 class="h6 mb-0">No club events found</h2>
+                <p class="text-muted small mb-2">Events created for your club will appear here.</p>
+                {% if create_event_url and create_event_url != '#' %}
+                <a href="{{ create_event_url }}" class="btn-app-primary">Create Event</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div id="manageEventsNoResults" class="surface-card empty-state d-none mt-3" role="status" aria-live="polite">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-search"></i>
+        </span>
+        <h2 class="h6 mb-0">No matching events found</h2>
+        <p class="text-muted small mb-2">Try adjusting your search or filter criteria.</p>
+        <button type="button" class="btn-app-secondary" data-manage-events-clear>Clear filters</button>
+    </div>
+</section>
+{% endblock %}

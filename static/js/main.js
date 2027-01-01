@@ -19,6 +19,78 @@ const App = {
         this.initCharCounters();
         this.initApplicationReview();
         this.initClubMembersFilter();
+        this.initManageEvents();
+    },
+
+    /**
+     * Filter club event management cards by title, status, and optional category.
+     */
+    initManageEvents() {
+        const searchInput = document.querySelector('[data-manage-events-search]');
+        const statusSelect = document.querySelector('[data-manage-events-status]');
+        const categorySelect = document.querySelector('[data-manage-events-category]');
+        const clearButtons = document.querySelectorAll('[data-manage-events-clear]');
+        const items = Array.from(document.querySelectorAll('[data-manage-event-item]'));
+        const noResults = document.getElementById('manageEventsNoResults');
+
+        if ((!searchInput && !statusSelect && !categorySelect) || !items.length) {
+            return;
+        }
+
+        const filterEvents = () => {
+            const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+            const status = statusSelect ? statusSelect.value.toLowerCase() : 'all';
+            const category = categorySelect ? categorySelect.value.toLowerCase() : 'all';
+            let visibleCount = 0;
+
+            items.forEach((item) => {
+                const title = (item.getAttribute('data-event-title') || '').toLowerCase();
+                const itemStatus = (item.getAttribute('data-event-status') || '').toLowerCase();
+                const itemCategory = (item.getAttribute('data-event-category') || '').toLowerCase();
+
+                const matchesQuery = !query || title.includes(query);
+                const matchesStatus = status === 'all' || itemStatus === status;
+                const matchesCategory = category === 'all' || itemCategory === category;
+                const visible = matchesQuery && matchesStatus && matchesCategory;
+
+                item.classList.toggle('d-none', !visible);
+                if (visible) {
+                    visibleCount += 1;
+                }
+            });
+
+            if (noResults) {
+                noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+            }
+        };
+
+        if (searchInput) {
+            searchInput.addEventListener('input', filterEvents);
+        }
+        if (statusSelect) {
+            statusSelect.addEventListener('change', filterEvents);
+        }
+        if (categorySelect) {
+            categorySelect.addEventListener('change', filterEvents);
+        }
+
+        clearButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (searchInput) {
+                    searchInput.value = '';
+                }
+                if (statusSelect) {
+                    statusSelect.value = 'all';
+                }
+                if (categorySelect) {
+                    categorySelect.value = 'all';
+                }
+                filterEvents();
+                if (searchInput) {
+                    searchInput.focus();
+                }
+            });
+        });
     },
 
     /**
