@@ -1,0 +1,243 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ club.name|default:'Club Details' }} | AMU Students Club Membership Management System{% endblock %}
+
+{% block layout %}
+{% include 'components/public_navbar.html' %}
+
+<main id="main-content" class="app-main club-profile" data-club-category="{{ club.category|default:'general'|slugify }}" tabindex="-1">
+    <div class="container club-detail-container py-4 py-md-5">
+        {# Temporary URL placeholders (clubs_url, join_club_url, login_url) are used until backend route names are agreed. #}
+        <div class="mb-3">
+            <a href="{{ clubs_url|default:'#' }}" class="app-link-inline">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                <span>Back to Discover Clubs</span>
+            </a>
+        </div>
+
+        {# Distinctive Category-Aware Club Hero #}
+        <section class="club-hero-banner mb-4" aria-label="Club overview">
+            <div class="club-detail-hero-grid">
+                <div class="club-detail-logo">
+                    {% if club.logo %}
+                    <img src="{{ club.logo.url }}" alt="{{ club.name }} logo" class="club-detail-logo-img">
+                    {% else %}
+                    <div class="club-detail-logo-fallback" role="img" aria-label="{{ club.name|default:'Club' }} logo">
+                        <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="club-detail-hero-info">
+                    {% if club.category %}
+                    <span class="club-hero-category mb-2">{{ club.category }}</span>
+                    {% endif %}
+                    <h1 class="club-detail-title mb-2">{{ club.name }}</h1>
+                    {% if club.short_description %}
+                    <p class="club-detail-lead mb-0">{{ club.short_description }}</p>
+                    {% endif %}
+                </div>
+
+                <div class="club-detail-hero-cta">
+                    <a
+                        href="{% if request.user.is_authenticated %}{{ join_club_url|default:'#' }}{% else %}{{ login_url|default:'#' }}{% endif %}"
+                        class="btn-app-primary club-detail-join-btn">
+                        <i class="bi bi-person-plus" aria-hidden="true"></i>
+                        <span>Join Club</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        {# Content-Driven Two-Column Identity & Information Layout #}
+        {% if club.about or club.activities or club.vision or club.mission or club.aims or club.audience or club.benefits %}
+        <div class="row g-4 mb-5 align-items-start">
+            {% if club.about or club.activities or club.vision or club.mission or club.aims %}
+            <div class="col-12 {% if club.audience or club.benefits %}col-lg-8{% endif %}">
+                <div class="surface-card p-4 p-md-5">
+                    {% if club.about %}
+                    <section class="club-editorial-section" aria-labelledby="club-about-heading">
+                        <h2 id="club-about-heading" class="h5 mb-3">About the Club</h2>
+                        <p class="text-muted club-detail-prose mb-0">{{ club.about|linebreaksbr }}</p>
+                    </section>
+                    {% endif %}
+
+                    {% if club.activities %}
+                    <section class="club-editorial-section" aria-labelledby="club-activities-heading">
+                        <div class="club-activity-highlight">
+                            <h2 id="club-activities-heading" class="h5 mb-2">Key Activities</h2>
+                            <p class="text-ink club-detail-prose mb-0">{{ club.activities|linebreaksbr }}</p>
+                        </div>
+                    </section>
+                    {% endif %}
+
+                    {% if club.vision or club.mission %}
+                    <section class="club-editorial-section" aria-label="Vision and mission">
+                        <div class="row g-4">
+                            {% if club.vision %}
+                            <div class="col-12 {% if club.mission %}col-md-6{% endif %}">
+                                <h2 class="h6 text-uppercase text-muted mb-2">Vision</h2>
+                                <p class="text-ink club-detail-prose mb-0">{{ club.vision|linebreaksbr }}</p>
+                            </div>
+                            {% endif %}
+
+                            {% if club.mission %}
+                            <div class="col-12 {% if club.vision %}col-md-6{% endif %}">
+                                <h2 class="h6 text-uppercase text-muted mb-2">Mission</h2>
+                                <p class="text-ink club-detail-prose mb-0">{{ club.mission|linebreaksbr }}</p>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </section>
+                    {% endif %}
+
+                    {% if club.aims %}
+                    <section class="club-editorial-section" aria-labelledby="club-aims-heading">
+                        <h2 id="club-aims-heading" class="h5 mb-3">Aims and Objectives</h2>
+                        <p class="text-muted club-detail-prose mb-0">{{ club.aims|linebreaksbr }}</p>
+                    </section>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if club.audience or club.benefits %}
+            <aside class="col-12 {% if club.about or club.activities or club.vision or club.mission or club.aims %}col-lg-4{% endif %}" aria-label="Membership highlights">
+                <div class="d-grid gap-3">
+                    {% if club.audience %}
+                    <section class="surface-card p-4" aria-labelledby="club-audience-heading">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                                <i class="bi bi-people"></i>
+                            </span>
+                            <h2 id="club-audience-heading" class="h6 mb-0">Target Audience</h2>
+                        </div>
+                        <p class="text-muted small mb-0">{{ club.audience|linebreaksbr }}</p>
+                    </section>
+                    {% endif %}
+
+                    {% if club.benefits %}
+                    <section class="club-detail-callout p-4" aria-labelledby="club-benefits-heading">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                                <i class="bi bi-award"></i>
+                            </span>
+                            <h2 id="club-benefits-heading" class="h6 mb-0">Member Benefits</h2>
+                        </div>
+                        <p class="text-ink small mb-0">{{ club.benefits|linebreaksbr }}</p>
+                    </section>
+                    {% endif %}
+                </div>
+            </aside>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {# Programs Section (Lead Program + Compact Cards) #}
+        <section class="mb-5" aria-labelledby="club-programs-heading">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <h2 id="club-programs-heading" class="h5 mb-0">Club Programs</h2>
+            </div>
+
+            <div class="row g-3">
+                {% for program in programs %}
+                    {% if forloop.first and programs|length > 1 %}
+                    <div class="col-12">
+                        <article class="surface-card club-featured-program p-4 d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+                            <div class="min-w-0">
+                                <span class="app-status-badge club-featured-badge mb-2">Lead Program</span>
+                                <h3 class="h5 mb-1">{% firstof program.title program.name 'Program' %}</h3>
+                                {% if program.description %}
+                                <p class="text-muted club-detail-prose mb-0">{{ program.description }}</p>
+                                {% endif %}
+                            </div>
+                            {% if program.schedule %}
+                            <span class="app-status-badge app-status-info flex-shrink-0">
+                                <i class="bi bi-clock me-1" aria-hidden="true"></i>{{ program.schedule }}
+                            </span>
+                            {% endif %}
+                        </article>
+                    </div>
+                    {% else %}
+                    <div class="col-12 col-md-6">
+                        <article class="surface-card p-4 h-100 d-flex align-items-start gap-3">
+                            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                                <i class="bi bi-journal-check"></i>
+                            </span>
+                            <div class="min-w-0 flex-grow-1">
+                                <h3 class="h6 mb-1">{% firstof program.title program.name 'Program' %}</h3>
+                                {% if program.description %}
+                                <p class="text-muted small mb-2">{{ program.description }}</p>
+                                {% endif %}
+                                {% if program.schedule %}
+                                <span class="app-status-badge app-status-info">
+                                    <i class="bi bi-clock me-1" aria-hidden="true"></i>{{ program.schedule }}
+                                </span>
+                                {% endif %}
+                            </div>
+                        </article>
+                    </div>
+                    {% endif %}
+                {% empty %}
+                <div class="col-12">
+                    <div class="surface-card empty-state">
+                        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                            <i class="bi bi-journal-text"></i>
+                        </span>
+                        <h3 class="h6 mb-0">No programs listed</h3>
+                        <p class="text-muted small mb-0">Regular club programs will appear here once published.</p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        {# Public Events Section (Chronological Agenda List) #}
+        <section aria-labelledby="club-events-heading">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <h2 id="club-events-heading" class="h5 mb-0">Public Events</h2>
+            </div>
+
+            <div class="surface-card">
+                <div class="panel-body">
+                    {% for event in public_events %}
+                    <article class="panel-row align-items-start">
+                        <span class="date-tile" aria-hidden="true">
+                            <span class="date-tile-month">{% if event.date %}{{ event.date|date:"M" }}{% else %}--{% endif %}</span>
+                            <span class="date-tile-day">{% if event.date %}{{ event.date|date:"j" }}{% else %}--{% endif %}</span>
+                        </span>
+                        <div class="min-w-0 flex-grow-1">
+                            <h3 class="h6 mb-1">{% firstof event.title event.name 'Public Event' %}</h3>
+                            {% if event.description %}
+                            <p class="text-muted small mb-2">{{ event.description|truncatewords:24 }}</p>
+                            {% endif %}
+                            <div class="d-flex flex-wrap align-items-center gap-3 text-muted small">
+                                {% if event.date %}
+                                <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ event.date|date:"M j, Y" }}</span>
+                                {% endif %}
+                                {% if event.location %}
+                                <span><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ event.location }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </article>
+                    {% empty %}
+                    <div class="empty-state">
+                        <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                            <i class="bi bi-calendar-x"></i>
+                        </span>
+                        <h3 class="h6 mb-0">No upcoming public events</h3>
+                        <p class="text-muted small mb-0">Open campus events hosted by this club will appear here.</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <footer class="app-footer mt-5 pt-3 border-top d-flex flex-wrap justify-content-between gap-2 text-muted small">
+            <span>&copy; {{ current_year|default:'2027' }} Arba Minch University</span>
+            <span>Student Clubs Portal</span>
+        </footer>
+    </div>
+</main>
+{% endblock %}

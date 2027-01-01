@@ -1,0 +1,61 @@
+{# Temporary URL placeholders (home_url, clubs_url, dashboard_url, login_url, register_url) are used until backend route names are agreed. #}
+{% load static %}
+<header class="app-public-header">
+    <nav class="navbar navbar-expand-lg app-public-navbar" aria-label="Public navigation">
+        <div class="container club-detail-container">
+            <a class="app-brand d-flex align-items-center gap-3 mb-0" href="{% firstof home_url clubs_url '#' %}">
+                <span class="app-brand-mark d-inline-flex align-items-center justify-content-center">
+                    <img src="{% static 'images/amu-logo.jpg' %}" alt="Arba Minch University logo" class="app-brand-logo">
+                </span>
+                <span class="d-flex flex-column lh-sm">
+                    <span class="app-brand-title">AMU Student Clubs</span>
+                    <span class="app-brand-subtitle">Arba Minch University</span>
+                </span>
+            </a>
+
+            <button
+                class="navbar-toggler app-public-toggler"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#publicNavbarNav"
+                aria-controls="publicNavbarNav"
+                aria-expanded="false"
+                aria-label="Toggle navigation menu">
+                <i class="bi bi-list fs-4" aria-hidden="true"></i>
+            </button>
+
+            <div class="collapse navbar-collapse" id="publicNavbarNav">
+                <ul class="navbar-nav ms-auto align-items-lg-center gap-2 pt-3 pt-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link app-public-nav-link" href="{{ home_url|default:'#' }}">
+                            Home
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link app-public-nav-link" href="{{ clubs_url|default:'#' }}">
+                            Discover Clubs
+                        </a>
+                    </li>
+                    {% if request.user.is_authenticated %}
+                    <li class="nav-item">
+                        <a class="btn-app-primary" href="{{ dashboard_url|default:'#' }}">
+                            Dashboard
+                        </a>
+                    </li>
+                    {% else %}
+                    <li class="nav-item">
+                        <a class="nav-link app-public-nav-link" href="{{ login_url|default:'#' }}">
+                            Login
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="btn-app-primary" href="{{ register_url|default:'#' }}">
+                            Register
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+</header>
