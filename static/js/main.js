@@ -22,6 +22,179 @@ const App = {
         this.initManageEvents();
         this.initAttendanceManagement();
         this.initManageAnnouncements();
+        this.initManageClubs();
+    },
+
+    /**
+     * Filter club oversight directory by name, active/inactive status, and category,
+     * and safely populate the activate/deactivate confirmation modal.
+     */
+    initManageClubs() {
+        const searchInput = document.querySelector('[data-manage-clubs-search]');
+        const statusSelect = document.querySelector('[data-manage-clubs-status]');
+        const categorySelect = document.querySelector('[data-manage-clubs-category]');
+        const clearButtons = document.querySelectorAll('[data-manage-clubs-clear]');
+        const items = Array.from(document.querySelectorAll('[data-manage-club-item]'));
+        const noResults = document.getElementById('manageClubsNoResults');
+
+        if ((searchInput || statusSelect || categorySelect) && items.length) {
+            const filterClubs = () => {
+                const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                const status = statusSelect ? statusSelect.value.toLowerCase() : 'all';
+                const category = categorySelect ? categorySelect.value.toLowerCase() : 'all';
+                let visibleCount = 0;
+
+                items.forEach((item) => {
+                    const name = (item.getAttribute('data-club-name') || '').toLowerCase();
+                    const itemStatus = (item.getAttribute('data-club-status') || '').toLowerCase();
+                    const itemCategory = (item.getAttribute('data-club-category') || '').toLowerCase();
+
+                    const matchesQuery = !query || name.includes(query);
+                    const matchesStatus = status === 'all' || itemStatus === status;
+                    const matchesCategory = category === 'all' || itemCategory === category;
+                    const visible = matchesQuery && matchesStatus && matchesCategory;
+
+                    item.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+                });
+
+                if (noResults) {
+                    noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+                }
+            };
+
+            if (searchInput) {
+                searchInput.addEventListener('input', filterClubs);
+            }
+            if (statusSelect) {
+                statusSelect.addEventListener('change', filterClubs);
+            }
+            if (categorySelect) {
+                categorySelect.addEventListener('change', filterClubs);
+            }
+
+            clearButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (searchInput) {
+                        searchInput.value = '';
+                    }
+                    if (statusSelect) {
+                        statusSelect.value = 'all';
+                    }
+                    if (categorySelect) {
+                        categorySelect.value = 'all';
+                    }
+                    filterClubs();
+                    if (searchInput) {
+                        searchInput.focus();
+                    }
+                });
+            });
+        }
+
+        const toggleModal = document.getElementById('toggleClubStatusModal');
+        const toggleForm = document.getElementById('toggleClubStatusForm');
+        const toggleTitleEl = document.getElementById('toggleClubStatusModalLabel');
+        const toggleActionEl = document.getElementById('toggleClubStatusAction');
+        const toggleNameEl = document.getElementById('toggleClubStatusName');
+        const toggleDeactivateWarning = document.getElementById('toggleClubDeactivateWarning');
+        const toggleActivateNote = document.getElementById('toggleClubActivateNote');
+        const toggleSubmitBtn = document.getElementById('toggleClubStatusSubmit');
+        const toggleButtons = document.querySelectorAll('[data-toggle-club-btn]');
+
+        const isValidSameOriginUrl = (rawUrl) => {
+            if (!rawUrl) {
+                return false;
+            }
+            const trimmed = rawUrl.trim();
+            if (!trimmed || trimmed === '#' || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+                return false;
+            }
+            try {
+                const parsed = new URL(trimmed, window.location.href);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                    return false;
+                }
+                return parsed.origin === window.location.origin;
+            } catch (err) {
+                return false;
+            }
+        };
+
+        const resetToggleModal = () => {
+            if (toggleForm) {
+                toggleForm.setAttribute('action', '');
+            }
+            if (toggleSubmitBtn) {
+                toggleSubmitBtn.disabled = true;
+                toggleSubmitBtn.textContent = 'Confirm';
+                toggleSubmitBtn.className = 'btn btn-primary';
+            }
+            if (toggleTitleEl) {
+                toggleTitleEl.textContent = 'Update Club Status';
+            }
+            if (toggleActionEl) {
+                toggleActionEl.textContent = 'Are you sure you want to update the status of';
+            }
+            if (toggleNameEl) {
+                toggleNameEl.textContent = 'this club';
+            }
+            if (toggleDeactivateWarning) {
+                toggleDeactivateWarning.classList.add('d-none');
+            }
+            if (toggleActivateNote) {
+                toggleActivateNote.classList.add('d-none');
+            }
+        };
+
+        if (toggleModal && toggleForm && toggleSubmitBtn) {
+            resetToggleModal();
+
+            toggleButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const url = btn.getAttribute('data-toggle-url') || '';
+                    const clubName = (btn.getAttribute('data-club-name') || '').trim() || 'this club';
+                    const isActive = btn.getAttribute('data-club-active') === 'true';
+
+                    if (isValidSameOriginUrl(url)) {
+                        toggleForm.setAttribute('action', url.trim());
+                        toggleSubmitBtn.disabled = false;
+                        if (toggleTitleEl) {
+                            toggleTitleEl.textContent = isActive ? 'Deactivate Club' : 'Activate Club';
+                        }
+                        if (toggleActionEl) {
+                            toggleActionEl.textContent = isActive
+                                ? 'Are you sure you want to deactivate'
+                                : 'Are you sure you want to reactivate';
+                        }
+                        if (toggleNameEl) {
+                            toggleNameEl.textContent = clubName;
+                        }
+                        if (toggleDeactivateWarning) {
+                            toggleDeactivateWarning.classList.toggle('d-none', !isActive);
+                        }
+                        if (toggleActivateNote) {
+                            toggleActivateNote.classList.toggle('d-none', isActive);
+                        }
+                        toggleSubmitBtn.textContent = isActive ? 'Deactivate Club' : 'Activate Club';
+                        toggleSubmitBtn.className = isActive ? 'btn btn-danger' : 'btn-app-primary';
+                    } else {
+                        resetToggleModal();
+                    }
+                });
+            });
+
+            toggleForm.addEventListener('submit', (event) => {
+                const actionUrl = toggleForm.getAttribute('action') || '';
+                if (toggleSubmitBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
+                    event.preventDefault();
+                }
+            });
+
+            toggleModal.addEventListener('hidden.bs.modal', resetToggleModal);
+        }
     },
 
     /**

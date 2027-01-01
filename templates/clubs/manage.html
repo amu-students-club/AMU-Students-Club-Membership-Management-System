@@ -1,0 +1,305 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Club Oversight | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Proposed Django context contract for Clubs Executive oversight (subject to backend confirmation):
+  - dashboard_url, create_club_url (optional URLs; rendered only when provided and != '#')
+  - total_clubs_count, active_clubs_count, inactive_clubs_count
+  - club_categories (optional iterable of category strings or objects with .name)
+  - clubs: iterable of club objects using SRS v3.0 fields:
+      name, category, short_description, logo (ImageField), has_library, is_active
+      optional oversight fields: leader (full_name / get_full_name / str), club_admin (full_name / get_full_name / str)
+      optional action URLs: detail_url, edit_url, officers_url, toggle_active_url
+  - active_page: 'manage_clubs' or 'clubs'
+
+  SRS v3.0 Create/Edit Club field specification (for backend form/view integration):
+  - name, category, short_description (max 200 chars), about, vision, mission,
+    aims (plain text, one item per line; '#' prefix for group heading),
+    activities (plain text, one item per line; '#' prefix for group heading),
+    audience, benefits, logo (PNG/JPG, max 1 MB), has_library, is_active.
+  - No raw HTML; slug is generated from name and remains immutable on rename.
+  - Officer management entry point (officers_url) covers Club Leader, Club Admin,
+    Vice Leader, and Secretary appointments per BR-08, BR-09, BR-10, BR-18, FR-11, and FR-28.
+#}
+
+{# Header #}
+<div class="dashboard-page-header">
+    <div>
+        <h1 class="page-title mb-1">Club Oversight</h1>
+        <p class="text-muted mb-0">
+            Create, edit, activate or deactivate clubs, and oversee club leadership across Arba Minch University.
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        {% if dashboard_url and dashboard_url != '#' %}
+        <a href="{{ dashboard_url }}" class="btn-app-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Back to Dashboard</span>
+        </a>
+        {% endif %}
+
+        {% if create_club_url and create_club_url != '#' %}
+        <a href="{{ create_club_url }}" class="btn-app-primary">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            <span>Create Club</span>
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+{# Summary Cards #}
+<section class="row g-3 g-lg-4 mb-4" aria-label="Club oversight summary">
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-compass"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Total Clubs</div>
+                <div class="stat-card-value">{{ total_clubs_count|default:0 }}</div>
+                <div class="text-muted small">Registered organizations</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                <i class="bi bi-check-circle"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Active Clubs</div>
+                <div class="stat-card-value">{{ active_clubs_count|default:0 }}</div>
+                <div class="text-muted small">Open on campus</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-amber" aria-hidden="true">
+                <i class="bi bi-pause-circle"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Inactive Clubs</div>
+                <div class="stat-card-value">{{ inactive_clubs_count|default:0 }}</div>
+                <div class="text-muted small">Deactivated or archived</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Search & Filters #}
+<section class="surface-card p-3 mb-4" aria-label="Search and filter clubs">
+    <div class="row g-2 align-items-center">
+        <div class="col-12 {% if club_categories %}col-lg-5{% else %}col-md-6{% endif %}">
+            <div class="club-search-wrap">
+                <label for="manageClubsSearch" class="visually-hidden">Search clubs by name</label>
+                <i class="bi bi-search club-search-icon" aria-hidden="true"></i>
+                <input
+                    type="search"
+                    id="manageClubsSearch"
+                    class="form-control app-form-control club-search-input"
+                    placeholder="Search clubs by name..."
+                    autocomplete="off"
+                    data-manage-clubs-search>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 {% if club_categories %}col-lg-2{% else %}col-md-4{% endif %}">
+            <label for="manageClubsStatus" class="visually-hidden">Filter by club status</label>
+            <select id="manageClubsStatus" class="form-select app-form-control" data-manage-clubs-status>
+                <option value="all">All statuses</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+            </select>
+        </div>
+
+        {% if club_categories %}
+        <div class="col-12 col-sm-6 col-lg-3">
+            <label for="manageClubsCategory" class="visually-hidden">Filter by club category</label>
+            <select id="manageClubsCategory" class="form-select app-form-control" data-manage-clubs-category>
+                <option value="all">All categories</option>
+                {% for cat in club_categories %}
+                {% firstof cat.name cat as cat_label %}
+                <option value="{{ cat_label|lower }}">{{ cat_label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+
+        <div class="col-12 col-sm-6 col-lg-2 d-grid">
+            <button type="button" class="btn-app-secondary w-100" data-manage-clubs-clear>
+                Clear filters
+            </button>
+        </div>
+    </div>
+</section>
+
+{# Club Directory #}
+<section aria-label="Club oversight directory">
+    <div class="row g-3 g-lg-4" id="manageClubsGrid">
+        {% for club in clubs %}
+        <div
+            class="col-12 col-md-6 col-xl-4"
+            data-manage-club-item
+            data-club-name="{{ club.name|default:''|lower }}"
+            data-club-status="{% if club.is_active %}active{% else %}inactive{% endif %}"
+            data-club-category="{{ club.category|default:''|lower }}">
+            <article class="surface-card club-card h-100">
+                <div class="club-card-media">
+                    {% if club.logo %}
+                    <img src="{{ club.logo.url }}" alt="{{ club.name }} logo" class="club-card-img" loading="lazy">
+                    {% else %}
+                    <div class="club-card-fallback" role="img" aria-label="{{ club.name }} logo">
+                        <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+                    </div>
+                    {% endif %}
+
+                    {% if club.category %}
+                    <span class="app-status-badge app-status-brand club-card-badge">{{ club.category }}</span>
+                    {% endif %}
+                </div>
+
+                <div class="club-card-body">
+                    <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+                        <h2 class="h6 mb-0 min-w-0 flex-grow-1">{{ club.name }}</h2>
+                        {% if club.is_active %}
+                        <span class="app-status-badge app-status-success flex-shrink-0">Active</span>
+                        {% else %}
+                        <span class="app-status-badge app-status-warning flex-shrink-0">Inactive</span>
+                        {% endif %}
+                    </div>
+
+                    <p class="text-muted small mb-3">
+                        {% if club.short_description %}{{ club.short_description|truncatewords:22 }}{% else %}Student club at Arba Minch University.{% endif %}
+                    </p>
+
+                    {% if club.leader or club.club_admin %}
+                    <div class="d-grid gap-1 small text-muted mb-3 pt-2 border-top">
+                        {% if club.leader %}
+                        <div class="text-truncate">
+                            <span class="fw-semibold text-ink">Leader:</span>
+                            {% firstof club.leader.full_name club.leader.get_full_name club.leader %}
+                        </div>
+                        {% endif %}
+                        {% if club.club_admin %}
+                        <div class="text-truncate">
+                            <span class="fw-semibold text-ink">Club Admin:</span>
+                            {% firstof club.club_admin.full_name club.club_admin.get_full_name club.club_admin %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    {% if club.detail_url and club.detail_url != '#' or club.edit_url and club.edit_url != '#' or club.officers_url and club.officers_url != '#' or club.toggle_active_url and club.toggle_active_url != '#' %}
+                    <div class="manage-announcement-actions mt-auto justify-content-start">
+                        {% if club.detail_url and club.detail_url != '#' %}
+                        <a href="{{ club.detail_url }}" class="manage-announcement-action-btn">
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                            <span>View</span>
+                        </a>
+                        {% endif %}
+
+                        {% if club.edit_url and club.edit_url != '#' %}
+                        <a href="{{ club.edit_url }}" class="manage-announcement-action-btn">
+                            <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                            <span>Edit</span>
+                        </a>
+                        {% endif %}
+
+                        {% if club.officers_url and club.officers_url != '#' %}
+                        <a href="{{ club.officers_url }}" class="manage-announcement-action-btn">
+                            <i class="bi bi-person-badge" aria-hidden="true"></i>
+                            <span>Officers</span>
+                        </a>
+                        {% endif %}
+
+                        {% if club.toggle_active_url and club.toggle_active_url != '#' %}
+                        <button
+                            type="button"
+                            class="manage-announcement-action-btn {% if club.is_active %}manage-announcement-action-danger{% endif %}"
+                            data-bs-toggle="modal"
+                            data-bs-target="#toggleClubStatusModal"
+                            data-toggle-club-btn
+                            data-toggle-url="{{ club.toggle_active_url }}"
+                            data-club-name="{{ club.name }}"
+                            data-club-active="{% if club.is_active %}true{% else %}false{% endif %}">
+                            <i class="bi {% if club.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %}" aria-hidden="true"></i>
+                            <span>{% if club.is_active %}Deactivate{% else %}Activate{% endif %}</span>
+                        </button>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </article>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="surface-card empty-state">
+                <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                    <i class="bi bi-compass"></i>
+                </span>
+                <h2 class="h6 mb-0">No clubs found</h2>
+                <p class="text-muted small mb-2">University student clubs will appear here once created.</p>
+                {% if create_club_url and create_club_url != '#' %}
+                <a href="{{ create_club_url }}" class="btn-app-primary">Create Club</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div id="manageClubsNoResults" class="surface-card empty-state d-none mt-3" role="status" aria-live="polite">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-search"></i>
+        </span>
+        <h2 class="h6 mb-0">No matching clubs found</h2>
+        <p class="text-muted small mb-2">Try a different club name, status, or category filter.</p>
+        <button type="button" class="btn-app-secondary" data-manage-clubs-clear>Clear filters</button>
+    </div>
+</section>
+
+{# Activate / Deactivate Confirmation Modal (submits POST form with CSRF token) #}
+<div class="modal fade" id="toggleClubStatusModal" tabindex="-1" aria-labelledby="toggleClubStatusModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="" id="toggleClubStatusForm">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="toggleClubStatusModalLabel">Update Club Status</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-3" id="toggleClubStatusMessage">
+                        <span id="toggleClubStatusAction">Are you sure you want to update the status of</span>
+                        <strong id="toggleClubStatusName">this club</strong>?
+                    </p>
+                    <div id="toggleClubDeactivateWarning" class="alert alert-warning small mb-0 d-none" role="note">
+                        <div class="fw-semibold mb-1">
+                            <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Deactivating this club will:
+                        </div>
+                        <ul class="mb-0 ps-3">
+                            <li>Hide the club from the active club directory.</li>
+                            <li>Prohibit new membership applications and club activities.</li>
+                            <li>Close all pending applications and officer requests.</li>
+                            <li>Notify current club members.</li>
+                            <li>Allow existing library loans to continue to be returned.</li>
+                        </ul>
+                    </div>
+                    <div id="toggleClubActivateNote" class="alert alert-info small mb-0 d-none" role="note">
+                        Reactivating this club will make it active again in the university portal.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-app-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="toggleClubStatusSubmit" disabled>Confirm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
