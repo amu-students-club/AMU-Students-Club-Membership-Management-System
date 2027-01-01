@@ -1,0 +1,161 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}My Profile | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{# Temporary URL placeholder (edit_profile_url) is used until backend edit profile routes and editable fields are confirmed. #}
+
+{# 1. Page Heading #}
+<div class="dashboard-page-header">
+    <div>
+        <h1 class="page-title mb-1">My Profile</h1>
+        <p class="text-muted mb-0">
+            View your student profile details and account verification status.
+        </p>
+    </div>
+    {% if edit_profile_url and edit_profile_url != '#' %}
+    <a href="{{ edit_profile_url }}" class="btn-app-secondary">
+        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+        <span>Edit Profile</span>
+    </a>
+    {% else %}
+    <span class="app-status-badge app-status-info">
+        <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit Profile Unavailable
+    </span>
+    {% endif %}
+</div>
+
+{% if not profile and not request.user.is_authenticated %}
+<div class="alert alert-info mb-4" role="status">
+    Profile details will appear here once your student account is connected.
+</div>
+{% endif %}
+
+{# 2. Profile Overview Section #}
+<section class="surface-card p-4 mb-4" aria-labelledby="profile-overview-heading">
+    <div class="d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+            <span
+                class="app-user-avatar d-inline-flex align-items-center justify-content-center"
+                data-user-name="{% firstof profile.full_name request.user.get_full_name request.user.username 'Student Account' %}"
+                aria-hidden="true">
+                {% if request.user.first_name or request.user.last_name %}{{ request.user.first_name|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}{% elif profile.full_name %}{{ profile.full_name|slice:":2"|upper }}{% elif request.user.username %}{{ request.user.username|slice:":2"|upper }}{% else %}SA{% endif %}
+            </span>
+            <div class="min-w-0">
+                <h2 id="profile-overview-heading" class="h5 mb-1 text-truncate">
+                    {% firstof profile.full_name request.user.get_full_name request.user.username 'Student Account' %}
+                </h2>
+                <p class="text-muted small mb-0">
+                    University ID: {% firstof profile.university_id request.user.university_id 'Not provided' %}
+                </p>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+            {% if verification_status %}
+            <span class="app-status-badge app-status-info">{{ verification_status }}</span>
+            {% elif profile.is_verified is True or request.user.is_verified is True %}
+            <span class="app-status-badge app-status-success">Verified</span>
+            {% else %}
+            <span class="app-status-badge app-status-info">Status Unavailable</span>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<div class="row g-4 align-items-start">
+    {# 3. Personal Information Section #}
+    <section class="col-12 col-lg-8" aria-labelledby="personal-info-heading">
+        <div class="surface-card p-4">
+            <h2 id="personal-info-heading" class="h5 mb-4">Personal Information</h2>
+
+            <dl class="row g-4 mb-0">
+                <div class="col-12 col-sm-6">
+                    <dt class="text-muted small fw-medium mb-1">Full name</dt>
+                    <dd class="fw-semibold text-ink mb-0">
+                        {% firstof profile.full_name request.user.get_full_name 'Not provided' %}
+                    </dd>
+                </div>
+
+                <div class="col-12 col-sm-6">
+                    <dt class="text-muted small fw-medium mb-1">University ID</dt>
+                    <dd class="fw-semibold text-ink mb-0">
+                        {% firstof profile.university_id request.user.university_id 'Not provided' %}
+                    </dd>
+                </div>
+
+                <div class="col-12 col-sm-6">
+                    <dt class="text-muted small fw-medium mb-1">Email address</dt>
+                    <dd class="fw-semibold text-ink text-break mb-0">
+                        {% firstof profile.email request.user.email 'Not provided' %}
+                    </dd>
+                </div>
+
+                <div class="col-12 col-sm-6">
+                    <dt class="text-muted small fw-medium mb-1">Department</dt>
+                    <dd class="fw-semibold text-ink mb-0">
+                        {% firstof profile.department request.user.department 'Not provided' %}
+                    </dd>
+                </div>
+
+                <div class="col-12 col-sm-6">
+                    <dt class="text-muted small fw-medium mb-1">Study year</dt>
+                    <dd class="fw-semibold text-ink mb-0">
+                        {% if profile.study_year %}
+                            Year {{ profile.study_year }}
+                        {% elif request.user.study_year %}
+                            Year {{ request.user.study_year }}
+                        {% else %}
+                            Not provided
+                        {% endif %}
+                    </dd>
+                </div>
+            </dl>
+        </div>
+    </section>
+
+    {# 4. Account Information Section #}
+    <aside class="col-12 col-lg-4" aria-labelledby="account-info-heading">
+        <div class="surface-card p-4">
+            <h2 id="account-info-heading" class="h5 mb-4">Account Information</h2>
+
+            <dl class="d-grid gap-3 mb-0">
+                <div>
+                    <dt class="text-muted small fw-medium mb-1">Account created</dt>
+                    <dd class="fw-semibold text-ink mb-0">
+                        {% if request.user.date_joined %}
+                            {{ request.user.date_joined|date:"M j, Y" }}
+                        {% elif profile.created_at %}
+                            {{ profile.created_at|date:"M j, Y" }}
+                        {% else %}
+                            Not available
+                        {% endif %}
+                    </dd>
+                </div>
+
+                <div>
+                    <dt class="text-muted small fw-medium mb-1">Account status</dt>
+                    <dd class="mb-0">
+                        {% if account_status %}
+                        <span class="app-status-badge app-status-info">{{ account_status }}</span>
+                        {% elif request.user.is_active is True %}
+                        <span class="app-status-badge app-status-success">Active</span>
+                        {% elif request.user.is_active is False %}
+                        <span class="app-status-badge app-status-danger">Inactive</span>
+                        {% else %}
+                        <span class="text-muted small">Not available</span>
+                        {% endif %}
+                    </dd>
+                </div>
+
+                <div>
+                    <dt class="text-muted small fw-medium mb-1">Verification</dt>
+                    <dd class="text-muted small mb-0">
+                        University ID and account verification status are managed by university administrators.
+                    </dd>
+                </div>
+            </dl>
+        </div>
+    </aside>
+</div>
+{% endblock %}
