@@ -23,6 +23,144 @@ const App = {
         this.initAttendanceManagement();
         this.initManageAnnouncements();
         this.initManageClubs();
+        this.initClubForm();
+    },
+
+    /**
+     * Handle Create/Edit Club Profile short_description counter and logo upload validation/preview.
+     */
+    initClubForm() {
+        const form = document.querySelector('[data-club-form]');
+        if (!form) {
+            return;
+        }
+
+        const shortDesc = document.getElementById('id_short_description');
+        const counter = document.getElementById('id_short_description_counter');
+        const shortDescClientError = document.getElementById('id_short_description_client_error');
+        const shortDescServerError = document.getElementById('id_short_description_error');
+
+        if (shortDesc && counter) {
+            const maxLen = Number(shortDesc.getAttribute('maxlength')) || 200;
+
+            const updateShortDesc = () => {
+                const len = shortDesc.value.length;
+                counter.textContent = `${len} / ${maxLen}`;
+                if (len > maxLen) {
+                    shortDesc.setCustomValidity(`Short description must not exceed ${maxLen} characters.`);
+                    shortDesc.classList.add('is-invalid');
+                    shortDesc.setAttribute('aria-invalid', 'true');
+                    if (shortDescClientError) {
+                        shortDescClientError.textContent = `Short description must not exceed ${maxLen} characters (currently ${len}).`;
+                        shortDescClientError.classList.remove('d-none');
+                        shortDescClientError.classList.add('d-block');
+                    }
+                } else {
+                    shortDesc.setCustomValidity('');
+                    if (shortDescClientError) {
+                        shortDescClientError.textContent = '';
+                        shortDescClientError.classList.remove('d-block');
+                        shortDescClientError.classList.add('d-none');
+                    }
+                    if (!shortDescServerError) {
+                        shortDesc.classList.remove('is-invalid');
+                        shortDesc.removeAttribute('aria-invalid');
+                    }
+                }
+            };
+
+            updateShortDesc();
+            shortDesc.addEventListener('input', updateShortDesc);
+        }
+
+        const logoInput = document.getElementById('id_logo');
+        const logoClientError = document.getElementById('id_logo_client_error');
+        const logoServerError = document.getElementById('id_logo_error');
+        const previewWrap = document.getElementById('clubLogoPreviewWrap');
+        const previewImg = document.getElementById('clubLogoPreviewImg');
+        let activeObjectUrl = null;
+
+        if (logoInput) {
+            const maxBytes = Number(logoInput.getAttribute('data-max-size-bytes')) || 1048576;
+            const allowedMimeTypes = ['image/png', 'image/jpeg'];
+            const allowedExtensions = ['.png', '.jpg', '.jpeg'];
+
+            const clearPreview = () => {
+                if (activeObjectUrl) {
+                    URL.revokeObjectURL(activeObjectUrl);
+                    activeObjectUrl = null;
+                }
+                if (previewImg) {
+                    previewImg.removeAttribute('src');
+                }
+                if (previewWrap) {
+                    previewWrap.classList.add('d-none');
+                }
+            };
+
+            const setLogoError = (message) => {
+                logoInput.setCustomValidity('');
+                if (message) {
+                    logoInput.classList.add('is-invalid');
+                    logoInput.setAttribute('aria-invalid', 'true');
+                    if (logoClientError) {
+                        logoClientError.textContent = message;
+                        logoClientError.classList.remove('d-none');
+                        logoClientError.classList.add('d-block');
+                    }
+                    clearPreview();
+                } else {
+                    if (!logoServerError) {
+                        logoInput.classList.remove('is-invalid');
+                        logoInput.removeAttribute('aria-invalid');
+                    }
+                    if (logoClientError) {
+                        logoClientError.textContent = '';
+                        logoClientError.classList.remove('d-block');
+                        logoClientError.classList.add('d-none');
+                    }
+                }
+            };
+
+            logoInput.addEventListener('change', () => {
+                const file = logoInput.files && logoInput.files[0];
+                if (!file) {
+                    setLogoError('');
+                    clearPreview();
+                    return;
+                }
+
+                const lowerName = file.name.toLowerCase();
+                const validExt = allowedExtensions.some((ext) => lowerName.endsWith(ext));
+                const validMime = !file.type || allowedMimeTypes.includes(file.type);
+
+                if (!validExt || !validMime) {
+                    logoInput.value = '';
+                    setLogoError('Please select a PNG or JPG/JPEG image file.');
+                    return;
+                }
+
+                if (file.size > maxBytes) {
+                    logoInput.value = '';
+                    setLogoError('The selected logo exceeds the 1 MB maximum file size.');
+                    return;
+                }
+
+                setLogoError('');
+                clearPreview();
+                if (previewWrap && previewImg) {
+                    activeObjectUrl = URL.createObjectURL(file);
+                    previewImg.src = activeObjectUrl;
+                    previewWrap.classList.remove('d-none');
+                }
+            });
+
+            form.addEventListener('submit', () => {
+                if (!logoInput.files || !logoInput.files.length) {
+                    logoInput.setCustomValidity('');
+                }
+            });
+        }
     },
 
     /**

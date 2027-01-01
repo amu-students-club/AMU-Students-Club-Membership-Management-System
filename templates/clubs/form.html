@@ -1,0 +1,367 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}{% if is_edit %}Edit Club Profile{% else %}Create Club{% endif %} | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Required Django context contract for Create/Edit Club Profile:
+  - form: MANDATORY Django Form or ModelForm.
+      * Unbound form on initial GET (with instance=club in edit mode).
+      * Bound form on POST so submitted values and field/non-field errors are preserved.
+      * form.category.field.choices is the single authoritative source of category choices.
+  - is_edit: boolean (False = Create Club, True = Edit Club Profile)
+  - club: existing club instance in edit mode (used for current logo display and fallback data)
+  - form_action_url: optional POST endpoint URL (rendered only when provided and != '#')
+  - cancel_url: optional cancel return URL (rendered only when provided and != '#')
+  - dashboard_url: optional back-to-oversight URL (rendered only when provided and != '#')
+  - active_page: 'manage_clubs' or 'clubs'
+
+  Important SRS v3.0 notes:
+  - Do NOT add a slug input; slug is generated from name and remains immutable on rename.
+  - Aims and activities are plain text, one item per line, '#' prefix for group headings (no raw HTML).
+  - Client-side logo validation is for usability only; backend must independently validate
+    file content, MIME type (PNG/JPG/JPEG), and file size (max 1 MB).
+#}
+
+{# Header #}
+<div class="dashboard-page-header">
+    <div>
+        <h1 class="page-title mb-1">{% if is_edit %}Edit Club Profile{% else %}Create Club{% endif %}</h1>
+        <p class="text-muted mb-0">
+            {% if is_edit %}
+            Update club profile details, plain-text aims and activities, logo, and campus status.
+            {% else %}
+            Register a new student club with its profile details, plain-text aims and activities, and logo.
+            {% endif %}
+        </p>
+    </div>
+
+    {% if dashboard_url and dashboard_url != '#' %}
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="{{ dashboard_url }}" class="btn-app-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Back to Club Oversight</span>
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} mb-4" role="alert">
+        {{ message }}
+    </div>
+    {% endfor %}
+{% endif %}
+
+{% if form.non_field_errors %}
+<div class="alert alert-danger mb-4" role="alert">
+    {% for error in form.non_field_errors %}
+    <div>{{ error }}</div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<form
+    method="post"
+    {% if form_action_url and form_action_url != '#' %}action="{{ form_action_url }}"{% endif %}
+    enctype="multipart/form-data"
+    id="clubProfileForm"
+    data-club-form>
+    {% csrf_token %}
+
+    {# Section 1: Basic Information #}
+    <section class="surface-card p-4 mb-4" aria-labelledby="clubBasicInfoHeading">
+        <h2 class="h5 mb-1" id="clubBasicInfoHeading">Basic Information</h2>
+        <p class="text-muted small mb-4">Core club identity displayed in the university directory and oversight queue.</p>
+
+        <div class="row g-3">
+            <div class="col-12 col-md-7">
+                <label for="id_name" class="form-label fw-medium">
+                    Club Name <span class="text-danger" aria-hidden="true">*</span>
+                </label>
+                <input
+                    type="text"
+                    id="id_name"
+                    name="name"
+                    class="form-control app-form-control {% if form.name.errors %}is-invalid{% endif %}"
+                    value="{% if form.is_bound %}{{ form.name.value|default:'' }}{% else %}{% firstof form.name.value club.name '' %}{% endif %}"
+                    maxlength="150"
+                    {% if form.name.errors %}aria-describedby="id_name_error" aria-invalid="true"{% endif %}
+                    required>
+                {% if form.name.errors %}
+                <div id="id_name_error" class="invalid-feedback d-block">
+                    {% for error in form.name.errors %}{{ error }}{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-12 col-md-5">
+                <label for="id_category" class="form-label fw-medium">
+                    Category <span class="text-danger" aria-hidden="true">*</span>
+                </label>
+                <select
+                    id="id_category"
+                    name="category"
+                    class="form-select app-form-control {% if form.category.errors %}is-invalid{% endif %}"
+                    {% if form.category.errors %}aria-describedby="id_category_error" aria-invalid="true"{% endif %}
+                    required>
+                    <option value="" disabled {% if not form.category.value %}selected{% endif %}>Select a category</option>
+                    {% for value, label in form.category.field.choices %}
+                        {% if value %}
+                        <option value="{{ value }}" {% if form.category.value|stringformat:'s' == value|stringformat:'s' %}selected{% endif %}>{{ label }}</option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+                {% if form.category.errors %}
+                <div id="id_category_error" class="invalid-feedback d-block">
+                    {% for error in form.category.errors %}{{ error }}{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                    <label for="id_short_description" class="form-label fw-medium mb-0">
+                        Short Description <span class="text-danger" aria-hidden="true">*</span>
+                    </label>
+                    <span id="id_short_description_counter" class="text-muted small fw-medium" aria-live="polite">0 / 200</span>
+                </div>
+                <textarea
+                    id="id_short_description"
+                    name="short_description"
+                    rows="3"
+                    maxlength="200"
+                    class="form-control app-form-control {% if form.short_description.errors %}is-invalid{% endif %}"
+                    placeholder="Concise summary of the club's purpose (maximum 200 characters)."
+                    aria-describedby="id_short_description_help id_short_description_client_error{% if form.short_description.errors %} id_short_description_error{% endif %}"
+                    {% if form.short_description.errors %}aria-invalid="true"{% endif %}
+                    required>{% if form.is_bound %}{{ form.short_description.value|default:'' }}{% else %}{% firstof form.short_description.value club.short_description '' %}{% endif %}</textarea>
+                <div id="id_short_description_help" class="form-text">Maximum 200 characters.</div>
+                <div id="id_short_description_client_error" class="invalid-feedback d-none" role="alert"></div>
+                {% if form.short_description.errors %}
+                <div id="id_short_description_error" class="invalid-feedback d-block">
+                    {% for error in form.short_description.errors %}{{ error }}{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    {# Section 2: Club Profile #}
+    <section class="surface-card p-4 mb-4" aria-labelledby="clubProfileDetailsHeading">
+        <h2 class="h5 mb-1" id="clubProfileDetailsHeading">Club Profile</h2>
+        <p class="text-muted small mb-4">Detailed information displayed on the public Club Details page.</p>
+
+        <div class="row g-3">
+            <div class="col-12">
+                <label for="id_about" class="form-label fw-medium">About</label>
+                <textarea
+                    id="id_about"
+                    name="about"
+                    rows="4"
+                    class="form-control app-form-control {% if form.about.errors %}is-invalid{% endif %}"
+                    placeholder="Describe the club's background, focus, and campus role."
+                    {% if form.about.errors %}aria-describedby="id_about_error" aria-invalid="true"{% endif %}>{% if form.is_bound %}{{ form.about.value|default:'' }}{% else %}{% firstof form.about.value club.about '' %}{% endif %}</textarea>
+                {% if form.about.errors %}
+                <div id="id_about_error" class="invalid-feedback d-block">
+                    {% for error in form.about.errors %}{{ error }}{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-12 col-md-6">
+                <label for="id_vision" class="form-label fw-medium">Vision</label>
+                <textarea
+                    id="id_vision"
+                    name="vision"
+                    rows="3"
+                    class="form-control app-form-control {% if form.vision.errors %}is-invalid{% endif %}"
+                    placeholder="Long-term aspiration of the club."
+                    {% if form.vision.errors %}aria-describedby="id_vision_error" aria-invalid="true"{% endif %}>{% if form.is_bound %}{{ form.vision.value|default:'' }}{% else %}{% firstof form.vision.value club.vision '' %}{% endif %}</textarea>
+                {% if form.vision.errors %}
+                <div id="id_vision_error" class="invalid-feedback d-block">
+                    {% for error in form.vision.errors %}{{ error }}{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-12 col-md-6">
+                <label for="id_mission" class="form-label fw-medium">Mission</label>
+                <textarea
+                    id="id_mission"
+                    name="mission"
+                    rows="3"
+                    class="form-control app-form-control {% if form.mission.errors %}is-invalid{% endif %}"
+                    placeholder="How the club achieves its goals."
+                    {% if form.mission.errors %}aria-describedby="id_mission_error" aria-invalid="true"{% endif %}>{% if form.is_bound %}{{ form.mission.value|default:'' }}{% else %}{% firstof form.mission.value club.mission '' %}{% endif %}</textarea>
+                {% if form.mission.errors %}
+                <div id="id_mission_error" class="invalid-feedback d-block">
+                    {% for error in form.mission.errors %}{{ error }}{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-12 col-lg-6">
+                <label for="id_aims" class="form-label fw-medium">Aims</label>
+                <textarea
+                    id="id_aims"
+                    name="aims"
+                    rows="6"
+                    class="form-control app-form-control {% if form.aims.errors %}is-invalid{% endif %}"
+                    placeholder="# Academic Development&#10;Organize academic workshops&#10;Support peer learning&#10;&#10;# Community Engagement&#10;Organize community activities"
+                    aria-describedby="id_aims_help{% if form.aims.errors %} id_aims_error{% endif %}"
+                    {% if form.aims.errors %}aria-invalid="true"{% endif %}>{% if form.is_bound %}{{ form.aims.value|default:'' }}{% else %}{% firstof form.aims.value club.aims '' %}{% endif %}</textarea>
+                <div id="id_aims_help" class="form-text">
+                    Plain text only (no HTML). Enter one item per line; start a line with <code>#</code> for a group heading.
+                </div>
+                {% if form.aims.errors %}
+                <div id="id_aims_error" class="invalid-feedback d-block">
+                    {% for error in form.aims.errors %}{{ error }}{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-12 col-lg-6">
+                <label for="id_activities" class="form-label fw-medium">Activities</label>
+                <textarea
+                    id="id_activities"
+                    name="activities"
+                    rows="6"
+                    class="form-control app-form-control {% if form.activities.errors %}is-invalid{% endif %}"
+                    placeholder="# Weekly Programs&#10;Host hands-on coding sessions&#10;Run peer study circles&#10;&#10;# Annual Events&#10;Organize campus showcase"
+                    aria-describedby="id_activities_help{% if form.activities.errors %} id_activities_error{% endif %}"
+                    {% if form.activities.errors %}aria-invalid="true"{% endif %}>{% if form.is_bound %}{{ form.activities.value|default:'' }}{% else %}{% firstof form.activities.value club.activities '' %}{% endif %}</textarea>
+                <div id="id_activities_help" class="form-text">
+                    Plain text only (no HTML). Enter one item per line; start a line with <code>#</code> for a group heading.
+                </div>
+                {% if form.activities.errors %}
+                <div id="id_activities_error" class="invalid-feedback d-block">
+                    {% for error in form.activities.errors %}{{ error }}{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-12 col-md-6">
+                <label for="id_audience" class="form-label fw-medium">Target Audience</label>
+                <textarea
+                    id="id_audience"
+                    name="audience"
+                    rows="3"
+                    class="form-control app-form-control {% if form.audience.errors %}is-invalid{% endif %}"
+                    placeholder="Who should join this club (e.g., all undergraduate students, engineering majors)."
+                    {% if form.audience.errors %}aria-describedby="id_audience_error" aria-invalid="true"{% endif %}>{% if form.is_bound %}{{ form.audience.value|default:'' }}{% else %}{% firstof form.audience.value club.audience '' %}{% endif %}</textarea>
+                {% if form.audience.errors %}
+                <div id="id_audience_error" class="invalid-feedback d-block">
+                    {% for error in form.audience.errors %}{{ error }}{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-12 col-md-6">
+                <label for="id_benefits" class="form-label fw-medium">Member Benefits</label>
+                <textarea
+                    id="id_benefits"
+                    name="benefits"
+                    rows="3"
+                    class="form-control app-form-control {% if form.benefits.errors %}is-invalid{% endif %}"
+                    placeholder="Key skills, mentorship, and opportunities members gain."
+                    {% if form.benefits.errors %}aria-describedby="id_benefits_error" aria-invalid="true"{% endif %}>{% if form.is_bound %}{{ form.benefits.value|default:'' }}{% else %}{% firstof form.benefits.value club.benefits '' %}{% endif %}</textarea>
+                {% if form.benefits.errors %}
+                <div id="id_benefits_error" class="invalid-feedback d-block">
+                    {% for error in form.benefits.errors %}{{ error }}{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    {# Section 3: Additional Settings & Logo #}
+    <section class="surface-card p-4 mb-4" aria-labelledby="clubSettingsHeading">
+        <h2 class="h5 mb-1" id="clubSettingsHeading">Logo &amp; Additional Settings</h2>
+        <p class="text-muted small mb-4">Configure club branding, library support, and active directory status.</p>
+
+        <div class="row g-4 align-items-start">
+            <div class="col-12 col-lg-7">
+                <label for="id_logo" class="form-label fw-medium">Club Logo</label>
+                <input
+                    type="file"
+                    id="id_logo"
+                    name="logo"
+                    accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                    data-max-size-bytes="1048576"
+                    class="form-control app-form-control {% if form.logo.errors %}is-invalid{% endif %}"
+                    aria-describedby="id_logo_help id_logo_client_error{% if form.logo.errors %} id_logo_error{% endif %}"
+                    {% if form.logo.errors %}aria-invalid="true"{% endif %}>
+                <div id="id_logo_help" class="form-text">
+                    Accepted formats: PNG or JPG/JPEG. Maximum file size: 1 MB.{% if is_edit %} Leave empty to keep the current logo.{% endif %}
+                </div>
+                <div id="id_logo_client_error" class="invalid-feedback d-none" role="alert"></div>
+                {% if form.logo.errors %}
+                <div id="id_logo_error" class="invalid-feedback d-block">
+                    {% for error in form.logo.errors %}{{ error }}{% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="d-flex flex-wrap gap-4 mt-3">
+                    {% if is_edit and club.logo %}
+                    <div id="clubLogoCurrentWrap">
+                        <div class="small fw-medium text-muted mb-1">Current Logo</div>
+                        <div class="membership-logo-sm" style="width: 4.5rem; height: 4.5rem;">
+                            <img src="{{ club.logo.url }}" alt="{{ club.name }} current logo">
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <div id="clubLogoPreviewWrap" class="d-none">
+                        <div class="small fw-medium text-muted mb-1">New Logo Preview</div>
+                        <div class="membership-logo-sm" style="width: 4.5rem; height: 4.5rem;">
+                            <img id="clubLogoPreviewImg" src="" alt="Selected replacement club logo preview">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-5">
+                <div class="p-3 rounded-3 border bg-light-subtle d-grid gap-3">
+                    <div class="form-check">
+                        <input
+                            type="checkbox"
+                            class="form-check-input"
+                            id="id_has_library"
+                            name="has_library"
+                            {% if form.is_bound %}{% if form.has_library.value %}checked{% endif %}{% elif form.has_library.value %}checked{% elif is_edit and club.has_library %}checked{% endif %}>
+                        <label class="form-check-label fw-medium" for="id_has_library">
+                            Club maintains a library
+                        </label>
+                        <div class="form-text mt-0">Enable book and resource lending tracking for this club.</div>
+                    </div>
+
+                    <div class="form-check">
+                        <input
+                            type="checkbox"
+                            class="form-check-input"
+                            id="id_is_active"
+                            name="is_active"
+                            {% if form.is_bound %}{% if form.is_active.value %}checked{% endif %}{% elif form.is_active.value %}checked{% elif is_edit and club.is_active %}checked{% endif %}>
+                        <label class="form-check-label fw-medium" for="id_is_active">
+                            Active club
+                        </label>
+                        <div class="form-text mt-0">Active clubs appear in the public directory and accept applications.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+        {% if cancel_url and cancel_url != '#' %}
+        <a href="{{ cancel_url }}" class="btn-app-secondary">Cancel</a>
+        {% endif %}
+        <button type="submit" class="btn-app-primary">
+            <i class="bi bi-check-lg" aria-hidden="true"></i>
+            <span>{% if is_edit %}Save Changes{% else %}Create Club{% endif %}</span>
+        </button>
+    </div>
+</form>
+{% endblock %}
