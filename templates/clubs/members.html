@@ -1,0 +1,298 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Club Members | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Expected Django context variables (to be supplied by backend officer views):
+  - club / selected_club: optional club object or name
+  - active_members_count, pending_applications_count, history_records_count
+  - current_members: iterable of active membership records with:
+      student (full_name, university_id, department, study_year) or flat equivalents
+      status ('active', etc.) / get_status_display
+      joined_at / start_date, optional profile_url
+  - membership_history: iterable of historical membership records with:
+      student (full_name, university_id) or flat equivalents
+      status ('active', 'removed', 'rejected', 'completed', etc.) / get_status_display
+      start_date / joined_at, end_date / left_at / ended_at
+      optional reason / notes / rejection_reason
+  - dashboard_url (optional URL back to club dashboard)
+  - active_page ('members' or 'memberships')
+#}
+
+{# Section A: Page Header #}
+<div class="dashboard-page-header">
+    <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h1 class="page-title mb-0">Club Members</h1>
+            {% if club or selected_club %}
+            <span class="app-status-badge app-status-brand">{% firstof club.name selected_club.name selected_club club %}</span>
+            {% endif %}
+        </div>
+        <p class="text-muted mb-0">
+            View current club members and preserved membership history records.
+        </p>
+    </div>
+
+    {% if dashboard_url and dashboard_url != '#' %}
+    <a href="{{ dashboard_url }}" class="btn-app-secondary">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        <span>Back to Club Dashboard</span>
+    </a>
+    {% endif %}
+</div>
+
+{# Section B: Summary Cards #}
+<section class="row g-3 g-lg-4 mb-4" aria-label="Membership summary">
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                <i class="bi bi-people"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Total Active Members</div>
+                <div class="stat-card-value">{{ active_members_count|default:0 }}</div>
+                <div class="text-muted small">Current club roster</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-amber" aria-hidden="true">
+                <i class="bi bi-hourglass-split"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Pending Applications</div>
+                <div class="stat-card-value">{{ pending_applications_count|default:0 }}</div>
+                <div class="text-muted small">Awaiting officer review</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-clock-history"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Membership History Records</div>
+                <div class="stat-card-value">{{ history_records_count|default:0 }}</div>
+                <div class="text-muted small">Preserved member log</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Section C: Search & Filtering #}
+<section class="surface-card p-3 mb-4" aria-label="Search and filter members">
+    <div class="row g-2 align-items-center">
+        <div class="col-12 col-md-7">
+            <div class="club-search-wrap">
+                <label for="membersSearchInput" class="visually-hidden">Search by student name or university ID</label>
+                <i class="bi bi-search club-search-icon" aria-hidden="true"></i>
+                <input
+                    type="search"
+                    id="membersSearchInput"
+                    class="form-control app-form-control club-search-input"
+                    placeholder="Search by student name or university ID..."
+                    autocomplete="off"
+                    data-members-search>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-md-3">
+            <label for="membersStatusFilter" class="visually-hidden">Filter by membership status</label>
+            <select id="membersStatusFilter" class="form-select app-form-control" data-members-status>
+                <option value="all">All statuses</option>
+                <option value="active">Active</option>
+                <option value="removed">Removed</option>
+                <option value="rejected">Rejected</option>
+                <option value="completed">Completed</option>
+            </select>
+        </div>
+
+        <div class="col-12 col-sm-6 col-md-2 d-grid">
+            <button type="button" class="btn-app-secondary w-100" data-members-clear>
+                Clear filters
+            </button>
+        </div>
+    </div>
+</section>
+
+{# Filter No-Results Message #}
+<div id="membersNoResults" class="surface-card empty-state d-none mb-4" role="status" aria-live="polite">
+    <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+        <i class="bi bi-search"></i>
+    </span>
+    <h2 class="h6 mb-0">No matching members or records found</h2>
+    <p class="text-muted small mb-2">Try a different student name, university ID, or status filter.</p>
+    <button type="button" class="btn-app-secondary" data-members-clear>Clear filters</button>
+</div>
+
+{# Section D: Current Members #}
+<section class="mb-5" aria-labelledby="current-members-heading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 id="current-members-heading" class="h5 mb-0">Current Members</h2>
+    </div>
+
+    {% if current_members %}
+    <div class="surface-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Student Name</th>
+                        <th scope="col">University ID</th>
+                        <th scope="col">Department</th>
+                        <th scope="col">Study Year</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Joined</th>
+                        <th scope="col">Profile</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for member in current_members %}
+                    {% firstof member.student.full_name member.student_name 'Student' as m_name %}
+                    {% firstof member.student.university_id member.university_id 'Not provided' as m_uid %}
+                    {% firstof member.status 'active' as m_status_key %}
+                    {% firstof member.get_status_display member.status 'Active' as m_status_label %}
+                    <tr
+                        data-member-item
+                        data-student-name="{{ m_name|lower }}"
+                        data-university-id="{{ m_uid|lower }}"
+                        data-status="{{ m_status_key|lower }}">
+                        <td class="fw-semibold text-ink">{{ m_name }}</td>
+                        <td class="text-muted">{{ m_uid }}</td>
+                        <td class="text-muted">{% firstof member.student.department member.department 'Not provided' %}</td>
+                        <td class="text-muted">
+                            {% if member.student.study_year %}
+                                Year {{ member.student.study_year }}
+                            {% elif member.study_year %}
+                                Year {{ member.study_year }}
+                            {% else %}
+                                Not provided
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="app-status-badge app-status-success">{{ m_status_label }}</span>
+                        </td>
+                        <td class="text-muted">
+                            {% if member.joined_at %}
+                                {{ member.joined_at|date:"M j, Y" }}
+                            {% elif member.start_date %}
+                                {{ member.start_date|date:"M j, Y" }}
+                            {% else %}
+                                Not available
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if member.profile_url and member.profile_url != '#' %}
+                            <a href="{{ member.profile_url }}" class="app-link-inline">View</a>
+                            {% else %}
+                            <span class="text-muted small">&mdash;</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="surface-card empty-state">
+        <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+            <i class="bi bi-people"></i>
+        </span>
+        <h3 class="h6 mb-0">No current members</h3>
+        <p class="text-muted small mb-0">Approved club members will appear in this roster.</p>
+    </div>
+    {% endif %}
+</section>
+
+{# Section E: Membership History #}
+<section aria-labelledby="membership-history-heading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 id="membership-history-heading" class="h5 mb-0">Membership History</h2>
+    </div>
+
+    {% if membership_history %}
+    <div class="surface-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Student Name</th>
+                        <th scope="col">University ID</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Start Date</th>
+                        <th scope="col">End Date</th>
+                        <th scope="col">Reason / Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in membership_history %}
+                    {% firstof record.student.full_name record.student_name 'Student' as h_name %}
+                    {% firstof record.student.university_id record.university_id 'Not provided' as h_uid %}
+                    {% firstof record.status 'completed' as h_status_key %}
+                    {% firstof record.get_status_display record.status 'Past Member' as h_status_label %}
+                    <tr
+                        data-member-item
+                        data-student-name="{{ h_name|lower }}"
+                        data-university-id="{{ h_uid|lower }}"
+                        data-status="{{ h_status_key|lower }}">
+                        <td class="fw-semibold text-ink">{{ h_name }}</td>
+                        <td class="text-muted">{{ h_uid }}</td>
+                        <td>
+                            <span class="app-status-badge {% if h_status_key|lower == 'active' %}app-status-success{% elif h_status_key|lower == 'rejected' or h_status_key|lower == 'removed' %}app-status-danger{% else %}app-status-info{% endif %}">
+                                {{ h_status_label }}
+                            </span>
+                        </td>
+                        <td class="text-muted">
+                            {% if record.start_date %}
+                                {{ record.start_date|date:"M j, Y" }}
+                            {% elif record.joined_at %}
+                                {{ record.joined_at|date:"M j, Y" }}
+                            {% else %}
+                                Not available
+                            {% endif %}
+                        </td>
+                        <td class="text-muted">
+                            {% if record.end_date %}
+                                {{ record.end_date|date:"M j, Y" }}
+                            {% elif record.left_at %}
+                                {{ record.left_at|date:"M j, Y" }}
+                            {% elif record.ended_at %}
+                                {{ record.ended_at|date:"M j, Y" }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </td>
+                        <td class="text-muted small">
+                            {% if record.reason %}
+                                {{ record.reason }}
+                            {% elif record.notes %}
+                                {{ record.notes }}
+                            {% elif record.rejection_reason %}
+                                {{ record.rejection_reason }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="surface-card empty-state">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-clock-history"></i>
+        </span>
+        <h3 class="h6 mb-0">No membership history records</h3>
+        <p class="text-muted small mb-0">Preserved membership and application history for this club will appear here.</p>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
