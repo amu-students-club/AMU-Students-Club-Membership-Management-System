@@ -1,0 +1,302 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}My Memberships | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{# Temporary URL placeholders (clubs_url, club.detail_url, membership.club_url, application.club_url) are used until backend route names are agreed. #}
+
+<div class="dashboard-page-header">
+    <div>
+        <h1 class="page-title mb-1">My Memberships</h1>
+        <p class="text-muted mb-0">Manage your club memberships and track your applications.</p>
+    </div>
+    <a href="{{ clubs_url|default:'#' }}" class="btn-app-secondary">
+        <i class="bi bi-compass" aria-hidden="true"></i>
+        <span>Discover Clubs</span>
+    </a>
+</div>
+
+{# Section A: Summary Cards #}
+<section class="row g-3 g-lg-4 mb-5" aria-label="Membership summary">
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                <i class="bi bi-people"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Active Memberships</div>
+                <div class="stat-card-value">
+                    {{ active_memberships|length }}
+                </div>
+                <div class="text-muted small">Current clubs</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-amber" aria-hidden="true">
+                <i class="bi bi-hourglass-split"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Pending Applications</div>
+                <div class="stat-card-value">
+                    {{ pending_applications|length }}
+                </div>
+                <div class="text-muted small">Awaiting review</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card">
+            <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                <i class="bi bi-x-circle"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Rejected Applications</div>
+                <div class="stat-card-value">
+                    {{ rejected_applications|length }}
+                </div>
+                <div class="text-muted small">Past decisions</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Section B: Active Memberships #}
+<section class="mb-5" aria-labelledby="active-memberships-heading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 id="active-memberships-heading" class="h5 mb-0">Active Memberships</h2>
+    </div>
+
+    <div class="row g-3 g-lg-4">
+        {% for membership in active_memberships %}
+        <div class="col-12 col-md-6">
+            <article class="surface-card p-4 h-100 d-flex flex-column justify-content-between gap-3">
+                <div class="d-flex align-items-start gap-3">
+                    <div class="membership-logo-sm">
+                        {% if membership.club.logo %}
+                        <img src="{{ membership.club.logo.url }}" alt="{{ membership.club.name }} logo" loading="lazy">
+                        {% else %}
+                        <div class="membership-logo-sm-fallback" role="img" aria-label="{{ membership.club.name|default:'Club' }} logo">
+                            <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <span class="app-status-badge app-status-success">
+                                {% firstof membership.get_status_display membership.status 'Active' %}
+                            </span>
+                            {% if membership.club.category %}
+                            <span class="app-status-badge app-status-brand">{{ membership.club.category }}</span>
+                            {% endif %}
+                        </div>
+
+                        <h3 class="h6 mb-1">{{ membership.club.name }}</h3>
+
+                        {% if membership.joined_at %}
+                        <p class="text-muted small mb-0">
+                            <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Joined {{ membership.joined_at|date:"M j, Y" }}
+                        </p>
+                        {% elif membership.start_date %}
+                        <p class="text-muted small mb-0">
+                            <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Joined {{ membership.start_date|date:"M j, Y" }}
+                        </p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div>
+                    <a href="{% firstof membership.club.detail_url membership.club_url '#' %}" class="btn-app-secondary">
+                        <span>View Club</span>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </article>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="surface-card empty-state">
+                <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                    <i class="bi bi-people"></i>
+                </span>
+                <h3 class="h6 mb-0">You haven't joined any clubs yet.</h3>
+                <p class="text-muted small mb-2">Explore active student clubs across campus and submit an application.</p>
+                <a href="{{ clubs_url|default:'#' }}" class="btn-app-primary">Discover Clubs</a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+{# Section C & D: Pending & Rejected Applications #}
+<section class="row g-4 mb-5" aria-label="Club membership applications">
+    {# Section C: Pending Applications #}
+    <div class="col-12 col-xl-6">
+        <div class="surface-card h-100">
+            <div class="panel-header">
+                <h2 class="panel-title">Pending Applications</h2>
+            </div>
+            <div class="panel-body">
+                {% for application in pending_applications %}
+                <article class="panel-row align-items-start">
+                    <div class="membership-logo-sm">
+                        {% if application.club.logo %}
+                        <img src="{{ application.club.logo.url }}" alt="{{ application.club.name }} logo" loading="lazy">
+                        {% else %}
+                        <div class="membership-logo-sm-fallback" role="img" aria-label="{{ application.club.name|default:'Club' }} logo">
+                            <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                            <h3 class="h6 mb-0">{{ application.club.name }}</h3>
+                            <span class="app-status-badge app-status-warning">
+                                {% firstof application.get_status_display application.status 'Pending' %}
+                            </span>
+                        </div>
+                        <p class="text-muted small mb-1">
+                            Your application is awaiting review by authorized club officers.
+                        </p>
+                        {% if application.submitted_at %}
+                        <p class="text-muted small mb-2">
+                            <i class="bi bi-clock me-1" aria-hidden="true"></i>Submitted {{ application.submitted_at|date:"M j, Y" }}
+                        </p>
+                        {% elif application.created_at %}
+                        <p class="text-muted small mb-2">
+                            <i class="bi bi-clock me-1" aria-hidden="true"></i>Submitted {{ application.created_at|date:"M j, Y" }}
+                        </p>
+                        {% endif %}
+                        <a href="{% firstof application.club.detail_url application.club_url '#' %}" class="app-link-inline">
+                            <span>View Club</span>
+                            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </article>
+                {% empty %}
+                <div class="empty-state">
+                    <span class="app-icon-tile app-tile-amber" aria-hidden="true">
+                        <i class="bi bi-hourglass"></i>
+                    </span>
+                    <h3 class="h6 mb-0">You have no applications awaiting review.</h3>
+                    <p class="text-muted small mb-2">Applications you submit will appear here while under review.</p>
+                    <a href="{{ clubs_url|default:'#' }}" class="btn-app-secondary">Discover Clubs</a>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    {# Section D: Rejected Applications #}
+    <div class="col-12 col-xl-6">
+        <div class="surface-card h-100">
+            <div class="panel-header">
+                <h2 class="panel-title">Rejected Applications</h2>
+            </div>
+            <div class="panel-body">
+                {% for application in rejected_applications %}
+                <article class="panel-row align-items-start">
+                    <div class="membership-logo-sm">
+                        {% if application.club.logo %}
+                        <img src="{{ application.club.logo.url }}" alt="{{ application.club.name }} logo" loading="lazy">
+                        {% else %}
+                        <div class="membership-logo-sm-fallback" role="img" aria-label="{{ application.club.name|default:'Club' }} logo">
+                            <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                            <h3 class="h6 mb-0">{{ application.club.name }}</h3>
+                            <span class="app-status-badge app-status-danger">
+                                {% firstof application.get_status_display application.status 'Rejected' %}
+                            </span>
+                        </div>
+                        {% if application.reviewed_at %}
+                        <p class="text-muted small mb-2">
+                            <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Decision date: {{ application.reviewed_at|date:"M j, Y" }}
+                        </p>
+                        {% elif application.decided_at %}
+                        <p class="text-muted small mb-2">
+                            <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Decision date: {{ application.decided_at|date:"M j, Y" }}
+                        </p>
+                        {% endif %}
+
+                        {% if application.rejection_reason %}
+                        <div class="membership-reason-box small text-ink">
+                            <strong>Reason:</strong> {{ application.rejection_reason }}
+                        </div>
+                        {% elif application.decision_note %}
+                        <div class="membership-reason-box small text-ink">
+                            <strong>Reason:</strong> {{ application.decision_note }}
+                        </div>
+                        {% endif %}
+                    </div>
+                </article>
+                {% empty %}
+                <div class="empty-state">
+                    <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                        <i class="bi bi-check2-circle"></i>
+                    </span>
+                    <h3 class="h6 mb-0">No rejected applications.</h3>
+                    <p class="text-muted small mb-0">Any declined membership requests will be recorded here.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Section E: Membership History #}
+<section aria-labelledby="membership-history-heading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 id="membership-history-heading" class="h5 mb-0">Membership History</h2>
+    </div>
+
+    <div class="surface-card">
+        <div class="panel-body">
+            {% for record in membership_history %}
+            <article class="panel-row align-items-start">
+                <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                    <i class="bi bi-clock-history"></i>
+                </span>
+                <div class="min-w-0 flex-grow-1">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                        <h3 class="h6 mb-0">{{ record.club.name }}</h3>
+                        <span class="app-status-badge app-status-info">
+                            {% firstof record.get_status_display record.status 'Past Member' %}
+                        </span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-3 text-muted small">
+                        {% if record.start_date %}
+                        <span><i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Start: {{ record.start_date|date:"M j, Y" }}</span>
+                        {% elif record.joined_at %}
+                        <span><i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Start: {{ record.joined_at|date:"M j, Y" }}</span>
+                        {% endif %}
+                        {% if record.end_date %}
+                        <span><i class="bi bi-calendar-x me-1" aria-hidden="true"></i>End: {{ record.end_date|date:"M j, Y" }}</span>
+                        {% elif record.left_at %}
+                        <span><i class="bi bi-calendar-x me-1" aria-hidden="true"></i>End: {{ record.left_at|date:"M j, Y" }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </article>
+            {% empty %}
+            <div class="empty-state">
+                <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                    <i class="bi bi-clock-history"></i>
+                </span>
+                <h3 class="h6 mb-0">Your previous membership history will appear here.</h3>
+                <p class="text-muted small mb-0">Completed or past club memberships are preserved here for your records.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}
