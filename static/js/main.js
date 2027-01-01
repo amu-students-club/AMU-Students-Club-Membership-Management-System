@@ -21,6 +21,134 @@ const App = {
         this.initClubMembersFilter();
         this.initManageEvents();
         this.initAttendanceManagement();
+        this.initManageAnnouncements();
+    },
+
+    /**
+     * Filter club announcements by title and status, and populate delete confirmation modal.
+     */
+    initManageAnnouncements() {
+        const searchInput = document.querySelector('[data-manage-announcements-search]');
+        const statusSelect = document.querySelector('[data-manage-announcements-status]');
+        const clearButtons = document.querySelectorAll('[data-manage-announcements-clear]');
+        const items = Array.from(document.querySelectorAll('[data-manage-announcement-item]'));
+        const noResults = document.getElementById('manageAnnouncementsNoResults');
+
+        if ((searchInput || statusSelect) && items.length) {
+            const filterAnnouncements = () => {
+                const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                const status = statusSelect ? statusSelect.value.toLowerCase() : 'all';
+                let visibleCount = 0;
+
+                items.forEach((item) => {
+                    const title = (item.getAttribute('data-announcement-title') || '').toLowerCase();
+                    const itemStatus = (item.getAttribute('data-announcement-status') || '').toLowerCase();
+
+                    const matchesQuery = !query || title.includes(query);
+                    const matchesStatus = status === 'all' || itemStatus === status;
+                    const visible = matchesQuery && matchesStatus;
+
+                    item.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+                });
+
+                if (noResults) {
+                    noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+                }
+            };
+
+            if (searchInput) {
+                searchInput.addEventListener('input', filterAnnouncements);
+            }
+            if (statusSelect) {
+                statusSelect.addEventListener('change', filterAnnouncements);
+            }
+
+            clearButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (searchInput) {
+                        searchInput.value = '';
+                    }
+                    if (statusSelect) {
+                        statusSelect.value = 'all';
+                    }
+                    filterAnnouncements();
+                    if (searchInput) {
+                        searchInput.focus();
+                    }
+                });
+            });
+        }
+
+        const deleteModal = document.getElementById('deleteAnnouncementModal');
+        const deleteForm = document.getElementById('deleteAnnouncementForm');
+        const deleteTitleEl = document.getElementById('deleteAnnouncementTitle');
+        const deleteSubmitBtn = document.getElementById('deleteAnnouncementSubmit');
+        const deleteButtons = document.querySelectorAll('[data-delete-announcement-btn]');
+        const defaultTitle = 'this announcement';
+
+        const isValidDeleteUrl = (rawUrl) => {
+            if (!rawUrl) {
+                return false;
+            }
+            const trimmed = rawUrl.trim();
+            if (!trimmed || trimmed === '#' || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+                return false;
+            }
+            try {
+                const parsed = new URL(trimmed, window.location.href);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                    return false;
+                }
+                return parsed.origin === window.location.origin;
+            } catch (err) {
+                return false;
+            }
+        };
+
+        const resetDeleteModal = () => {
+            if (deleteForm) {
+                deleteForm.setAttribute('action', '');
+            }
+            if (deleteSubmitBtn) {
+                deleteSubmitBtn.disabled = true;
+            }
+            if (deleteTitleEl) {
+                deleteTitleEl.textContent = defaultTitle;
+            }
+        };
+
+        if (deleteModal && deleteForm && deleteSubmitBtn) {
+            resetDeleteModal();
+
+            deleteButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const url = btn.getAttribute('data-delete-url') || '';
+                    const title = (btn.getAttribute('data-announcement-title') || '').trim() || defaultTitle;
+
+                    if (isValidDeleteUrl(url)) {
+                        deleteForm.setAttribute('action', url.trim());
+                        deleteSubmitBtn.disabled = false;
+                        if (deleteTitleEl) {
+                            deleteTitleEl.textContent = title;
+                        }
+                    } else {
+                        resetDeleteModal();
+                    }
+                });
+            });
+
+            deleteForm.addEventListener('submit', (event) => {
+                const actionUrl = deleteForm.getAttribute('action') || '';
+                if (deleteSubmitBtn.disabled || !isValidDeleteUrl(actionUrl)) {
+                    event.preventDefault();
+                }
+            });
+
+            deleteModal.addEventListener('hidden.bs.modal', resetDeleteModal);
+        }
     },
 
     /**
