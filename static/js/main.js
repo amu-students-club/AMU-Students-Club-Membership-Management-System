@@ -25,6 +25,126 @@ const App = {
         this.initManageClubs();
         this.initClubForm();
         this.initClubOfficers();
+        this.initManagePrograms();
+    },
+
+    /**
+     * Filter club programs by title with live result count and safe delete modal handling.
+     */
+    initManagePrograms() {
+        const searchInput = document.querySelector('[data-manage-programs-search]');
+        const clearButtons = document.querySelectorAll('[data-manage-programs-clear]');
+        const items = Array.from(document.querySelectorAll('[data-manage-program-item]'));
+        const noResults = document.getElementById('manageProgramsNoResults');
+        const resultCountEl = document.getElementById('manageProgramsResultCount');
+
+        if (searchInput && items.length) {
+            const filterPrograms = () => {
+                const query = searchInput.value.trim().toLowerCase();
+                const totalCount = items.length;
+                let visibleCount = 0;
+
+                items.forEach((item) => {
+                    const title = (item.getAttribute('data-program-title') || '').toLowerCase();
+                    const visible = !query || title.includes(query);
+
+                    item.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+                });
+
+                if (resultCountEl) {
+                    const noun = totalCount === 1 ? 'program' : 'programs';
+                    resultCountEl.textContent = visibleCount === totalCount
+                        ? `Showing ${totalCount} ${noun}`
+                        : `Showing ${visibleCount} of ${totalCount} ${noun}`;
+                }
+
+                if (noResults) {
+                    noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+                }
+            };
+
+            filterPrograms();
+            searchInput.addEventListener('input', filterPrograms);
+
+            clearButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    searchInput.value = '';
+                    filterPrograms();
+                    searchInput.focus();
+                });
+            });
+        }
+
+        const deleteModal = document.getElementById('deleteProgramModal');
+        const deleteForm = document.getElementById('deleteProgramForm');
+        const deleteTitleEl = document.getElementById('deleteProgramTitle');
+        const deleteSubmitBtn = document.getElementById('deleteProgramSubmit');
+        const deleteButtons = document.querySelectorAll('[data-delete-program-btn]');
+        const defaultTitle = 'this program';
+
+        const isValidSameOriginUrl = (rawUrl) => {
+            if (!rawUrl) {
+                return false;
+            }
+            const trimmed = rawUrl.trim();
+            if (!trimmed || trimmed === '#' || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+                return false;
+            }
+            try {
+                const parsed = new URL(trimmed, window.location.href);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                    return false;
+                }
+                return parsed.origin === window.location.origin;
+            } catch (err) {
+                return false;
+            }
+        };
+
+        const resetDeleteModal = () => {
+            if (deleteForm) {
+                deleteForm.setAttribute('action', '');
+            }
+            if (deleteSubmitBtn) {
+                deleteSubmitBtn.disabled = true;
+            }
+            if (deleteTitleEl) {
+                deleteTitleEl.textContent = defaultTitle;
+            }
+        };
+
+        if (deleteModal && deleteForm && deleteSubmitBtn) {
+            resetDeleteModal();
+
+            deleteButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const url = btn.getAttribute('data-delete-url') || '';
+                    const title = (btn.getAttribute('data-program-title') || '').trim() || defaultTitle;
+
+                    if (isValidSameOriginUrl(url)) {
+                        deleteForm.setAttribute('action', url.trim());
+                        deleteSubmitBtn.disabled = false;
+                        if (deleteTitleEl) {
+                            deleteTitleEl.textContent = title;
+                        }
+                    } else {
+                        resetDeleteModal();
+                    }
+                });
+            });
+
+            deleteForm.addEventListener('submit', (event) => {
+                const actionUrl = deleteForm.getAttribute('action') || '';
+                if (deleteSubmitBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
+                    event.preventDefault();
+                }
+            });
+
+            deleteModal.addEventListener('hidden.bs.modal', resetDeleteModal);
+        }
     },
 
     /**
