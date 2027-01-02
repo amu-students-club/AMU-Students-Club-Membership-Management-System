@@ -31,6 +31,36 @@ const App = {
         this.initClubGallery();
         this.initClubReports();
         this.initExecutiveDashboard();
+        this.initNotifications();
+    },
+
+    /**
+     * Prevent repeated submissions while a mark-as-read notification form is submitting.
+     */
+    initNotifications() {
+        const readForms = document.querySelectorAll('[data-notification-read-form]');
+        if (!readForms.length) {
+            return;
+        }
+
+        readForms.forEach((form) => {
+            let isSubmitting = false;
+            const submitBtn = form.querySelector('[data-notification-read-btn]');
+
+            form.addEventListener('submit', (event) => {
+                if (isSubmitting) {
+                    event.preventDefault();
+                    return;
+                }
+                isSubmitting = true;
+                form.setAttribute('aria-busy', 'true');
+                if (submitBtn) {
+                    window.setTimeout(() => {
+                        submitBtn.disabled = true;
+                    }, 0);
+                }
+            });
+        });
     },
 
     /**

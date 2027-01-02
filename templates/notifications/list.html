@@ -1,0 +1,136 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Notifications | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Notifications (SRS v3.0, FR-26)
+  Routes:
+  - GET  /notifications/           (authenticated user's own notifications + unread count)
+  - POST /notifications/<id>/read/ (recipient only; marks selected notification as read)
+
+  Proposed / Potential Django context contract (subject to backend confirmation):
+  - notifications: iterable of notification records belonging strictly to request.user:
+      message (or body/title), is_read (boolean), created_at,
+      optional mark_read_url (/notifications/<id>/read/), optional target_url
+  - unread_notifications_count (or unread_count): integer count of unread notifications
+  - dashboard_url: optional Back to Dashboard URL (rendered only when provided and != '#')
+  - active_page: 'notifications'
+
+  Security note:
+  - Backend must enforce session authentication and recipient-only authorization on both
+    GET /notifications/ and POST /notifications/<id>/read/.
+#}
+
+{# Header #}
+<div class="dashboard-page-header">
+    <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h1 class="page-title mb-0">Notifications</h1>
+            <span class="app-status-badge app-status-brand">
+                {% if unread_notifications_count is not None %}{{ unread_notifications_count }}{% elif unread_count is not None %}{{ unread_count }}{% else %}0{% endif %} unread
+            </span>
+        </div>
+        <p class="text-muted mb-0">
+            Stay informed about your registrations, membership applications, officer requests, reports, and club updates.
+        </p>
+    </div>
+
+    {% if dashboard_url and dashboard_url != '#' %}
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="{{ dashboard_url }}" class="btn-app-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Back to Dashboard</span>
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} mb-4" role="alert">
+        {{ message }}
+    </div>
+    {% endfor %}
+{% endif %}
+
+{# Notifications List #}
+<section aria-labelledby="notificationsListHeading">
+    <h2 class="visually-hidden" id="notificationsListHeading">Your Notifications</h2>
+
+    {% if notifications %}
+    <ul class="list-unstyled d-grid gap-3 mb-0">
+        {% for notification in notifications %}
+        <li>
+            <article class="surface-card manage-announcement-card {% if notification.is_read %}event-card-past{% else %}manage-announcement-draft{% endif %}">
+                <div class="manage-announcement-meta">
+                    <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+                        {% if notification.is_read %}
+                        <span class="app-status-badge bg-light text-muted border">
+                            <i class="bi bi-check2 me-1" aria-hidden="true"></i>Read
+                        </span>
+                        {% else %}
+                        <span class="app-status-badge app-status-brand">
+                            <i class="bi bi-circle-fill me-1" style="font-size: 0.45rem;" aria-hidden="true"></i>Unread
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    {% if notification.created_at %}
+                    <span class="text-muted small flex-shrink-0">
+                        <i class="bi bi-clock me-1" aria-hidden="true"></i>{% if notification.created_at|date:"M j, Y g:i A" %}{{ notification.created_at|date:"M j, Y g:i A" }}{% else %}{{ notification.created_at }}{% endif %}
+                    </span>
+                    {% endif %}
+                </div>
+
+                {% if notification.title and notification.message %}
+                <h3 class="manage-announcement-title">{{ notification.title }}</h3>
+                <p class="manage-announcement-body">{{ notification.message }}</p>
+                {% else %}
+                <p class="{% if notification.is_read %}manage-announcement-body{% else %}fw-semibold text-ink mb-0{% endif %}">
+                    {% firstof notification.message notification.body notification.title 'Notification' %}
+                </p>
+                {% endif %}
+
+                {% firstof notification.target_url notification.url '' as notif_link %}
+                {% if not notification.is_read and notification.mark_read_url and notification.mark_read_url != '#' or notif_link and notif_link != '#' %}
+                <div class="manage-announcement-actions">
+                    {% if notif_link and notif_link != '#' %}
+                    <a href="{{ notif_link }}" class="manage-announcement-action-btn">
+                        <span>Open</span>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </a>
+                    {% endif %}
+
+                    {% if not notification.is_read and notification.mark_read_url and notification.mark_read_url != '#' %}
+                    <form method="post" action="{{ notification.mark_read_url }}" class="d-inline" data-notification-read-form>
+                        {% csrf_token %}
+                        <button
+                            type="submit"
+                            class="manage-announcement-action-btn"
+                            data-notification-read-btn
+                            aria-label="Mark notification as read">
+                            <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                            <span>Mark as read</span>
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </article>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <div class="surface-card empty-state">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-bell"></i>
+        </span>
+        <h3 class="h6 mb-0">No notifications yet</h3>
+        <p class="text-muted small mb-0">
+            Updates on your account, club applications, officer requests, and events will appear here.
+        </p>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
