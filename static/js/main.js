@@ -23,6 +23,7 @@ const App = {
         this.initEventForm();
         this.initAttendanceManagement();
         this.initManageAnnouncements();
+        this.initAnnouncementForm();
         this.initManageClubs();
         this.initClubForm();
         this.initClubOfficers();
@@ -2622,6 +2623,179 @@ const App = {
 
             toggleModal.addEventListener('hidden.bs.modal', resetToggleModal);
         }
+    },
+
+    /**
+     * Validate FR-23 announcement create/edit form fields (required, radio groups,
+     * checkboxes per Django field requirements, maxlength, and widget-ID error lookup)
+     * and prevent duplicate submissions.
+     */
+    initAnnouncementForm() {
+        const form = document.querySelector('#announcementForm[data-announcement-form]');
+        if (!form) {
+            return;
+        }
+
+        const submitBtn = document.getElementById('announcementFormSubmitBtn');
+        const fieldWrappers = Array.from(form.querySelectorAll('[data-announcement-field]'));
+        let isSubmitting = false;
+
+        const clearErrorsById = (errorBaseId, controls) => {
+            if (errorBaseId) {
+                const clientError = document.getElementById(`${errorBaseId}_client_error`);
+                const serverError = document.getElementById(`${errorBaseId}_error`);
+                if (clientError) {
+                    clientError.textContent = '';
+                    clientError.classList.remove('d-block');
+                    clientError.classList.add('d-none');
+                }
+                if (serverError) {
+                    serverError.textContent = '';
+                    serverError.classList.remove('d-block');
+                    serverError.classList.add('d-none');
+                }
+            }
+            controls.forEach((ctrl) => {
+                ctrl.classList.remove('is-invalid');
+                ctrl.removeAttribute('aria-invalid');
+            });
+        };
+
+        const setErrorsById = (errorBaseId, controls, message) => {
+            controls.forEach((ctrl) => {
+                ctrl.classList.add('is-invalid');
+                ctrl.setAttribute('aria-invalid', 'true');
+            });
+            if (errorBaseId) {
+                const clientError = document.getElementById(`${errorBaseId}_client_error`);
+                if (clientError) {
+                    clientError.textContent = message;
+                    clientError.classList.remove('d-none');
+                    clientError.classList.add('d-block');
+                }
+            }
+        };
+
+        const buildFieldGroups = () => {
+            if (fieldWrappers.length) {
+                return fieldWrappers.map((wrapper) => {
+                    const errorBaseId = wrapper.getAttribute('data-field-id') || '';
+                    const djangoRequired = wrapper.getAttribute('data-field-required') === 'true';
+                    const controls = Array.from(wrapper.querySelectorAll('input:not([type="hidden"]), textarea, select'));
+                    return { errorBaseId, djangoRequired, controls };
+                }).filter((group) => group.controls.length > 0);
+            }
+
+            const fallbackControls = Array.from(form.querySelectorAll('input:not([type="hidden"]), textarea, select'));
+            const radioGroups = new Map();
+            const groups = [];
+
+            fallbackControls.forEach((ctrl) => {
+                if (ctrl.type === 'radio' && ctrl.name) {
+                    if (!radioGroups.has(ctrl.name)) {
+                        const group = { errorBaseId: ctrl.id || '', djangoRequired: ctrl.hasAttribute('required'), controls: [] };
+                        radioGroups.set(ctrl.name, group);
+                        groups.push(group);
+                    }
+                    const group = radioGroups.get(ctrl.name);
+                    group.controls.push(ctrl);
+                    if (ctrl.hasAttribute('required')) {
+                        group.djangoRequired = true;
+                    }
+                } else {
+                    groups.push({
+                        errorBaseId: ctrl.id || '',
+                        djangoRequired: ctrl.hasAttribute('required'),
+                        controls: [ctrl]
+                    });
+                }
+            });
+
+            return groups;
+        };
+
+        const groups = buildFieldGroups();
+
+        const validateGroup = (group) => {
+            const { errorBaseId, djangoRequired, controls } = group;
+            const enabledControls = controls.filter((c) => !c.disabled);
+            if (!enabledControls.length) {
+                return { valid: true, focusTarget: null };
+            }
+
+            const allRadios = enabledControls.every((c) => c.type === 'radio');
+            if (allRadios) {
+                const isRequired = djangoRequired || enabledControls.some((c) => c.hasAttribute('required'));
+                const anyChecked = enabledControls.some((c) => c.checked);
+                if (isRequired && !anyChecked) {
+                    setErrorsById(errorBaseId || enabledControls[0].id, enabledControls, 'Please select an option.');
+                    return { valid: false, focusTarget: enabledControls[0] };
+                }
+                return { valid: true, focusTarget: null };
+            }
+
+            const allCheckboxes = enabledControls.every((c) => c.type === 'checkbox');
+            if (allCheckboxes) {
+                const isRequired = djangoRequired || (enabledControls.length === 1 && enabledControls[0].hasAttribute('required'));
+                const anyChecked = enabledControls.some((c) => c.checked);
+                if (isRequired && !anyChecked) {
+                    setErrorsById(errorBaseId || enabledControls[0].id, enabledControls, 'This selection is required.');
+                    return { valid: false, focusTarget: enabledControls[0] };
+                }
+                return { valid: true, focusTarget: null };
+            }
+
+            const primary = enabledControls[0];
+            const baseId = errorBaseId || primary.id;
+            const isRequired = djangoRequired || primary.hasAttribute('required');
+            const maxLength = Number(primary.getAttribute('maxlength')) || 0;
+
+            if (isRequired && !primary.value.trim()) {
+                setErrorsById(baseId, [primary], 'This field is required.');
+                return { valid: false, focusTarget: primary };
+            }
+            if (maxLength > 0 && primary.value.length > maxLength) {
+                setErrorsById(baseId, [primary], `Must not exceed ${maxLength} characters.`);
+                return { valid: false, focusTarget: primary };
+            }
+
+            return { valid: true, focusTarget: null };
+        };
+
+        groups.forEach((group) => {
+            group.controls.forEach((ctrl) => {
+                const eventName = ctrl.tagName === 'SELECT' || ctrl.type === 'checkbox' || ctrl.type === 'radio' ? 'change' : 'input';
+                ctrl.addEventListener(eventName, () => {
+                    clearErrorsById(group.errorBaseId || ctrl.id, group.controls);
+                });
+            });
+        });
+
+        form.addEventListener('submit', (event) => {
+            if (isSubmitting) {
+                event.preventDefault();
+                return;
+            }
+
+            let firstInvalidFocus = null;
+            groups.forEach((group) => {
+                const result = validateGroup(group);
+                if (!result.valid && !firstInvalidFocus) {
+                    firstInvalidFocus = result.focusTarget;
+                }
+            });
+
+            if (firstInvalidFocus) {
+                event.preventDefault();
+                firstInvalidFocus.focus();
+                return;
+            }
+
+            isSubmitting = true;
+            if (submitBtn) {
+                submitBtn.disabled = true;
+            }
+        });
     },
 
     /**

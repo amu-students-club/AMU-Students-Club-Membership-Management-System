@@ -1,0 +1,216 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}{% firstof announcement.title 'Announcement Details' %} | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Announcement Detail (SRS v3.0, FR-23)
+
+  Uses only existing announcement context conventions from announcements/list.html and announcements/manage.html:
+  - announcement: announcement object with optional fields:
+      title, content / summary / description,
+      club (name, logo) / club_name / publisher / author / organization / source,
+      category / get_category_display, scope / get_scope_display,
+      status ('published', 'draft') / get_status_display,
+      published_at, created_at,
+      edit_url, delete_url
+  - announcements_url / manage_announcements_url / dashboard_url: optional back-navigation URLs
+    (rendered conditionally only when provided and != '#').
+  - active_page: 'announcements' or 'manage_announcements'
+
+  Backend responsibilities (must be enforced server-side):
+  - Enforce access control so non-members cannot open restricted club announcements
+    and unauthorized users cannot view/edit/delete drafts.
+#}
+
+{# Header & Back Navigation #}
+<div class="dashboard-page-header">
+    <div>
+        <h1 class="page-title mb-1">{% firstof announcement.title 'Announcement Details' %}</h1>
+        <p class="text-muted mb-0">
+            {% if announcement %}
+            Review full announcement details and publication information.
+            {% else %}
+            The requested announcement could not be displayed.
+            {% endif %}
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        {% firstof manage_announcements_url announcements_url dashboard_url '' as back_url %}
+        {% if back_url and back_url != '#' %}
+        <a href="{{ back_url }}" class="btn-app-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Back to Announcements</span>
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} mb-4" role="alert">
+        {{ message }}
+    </div>
+    {% endfor %}
+{% endif %}
+
+{% if announcement %}
+<article class="surface-card p-4 p-md-5" aria-label="Announcement detail">
+    {# Attribution & Badges #}
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-4 border-bottom">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+            {% if announcement.club %}
+            <div class="membership-logo-sm">
+                {% if announcement.club.logo %}
+                <img src="{{ announcement.club.logo.url }}" alt="{% firstof announcement.club.name announcement.club 'Club' %} logo" loading="lazy">
+                {% else %}
+                <div class="membership-logo-sm-fallback" role="img" aria-label="{% firstof announcement.club.name announcement.club 'Club' %} logo">
+                    <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+                </div>
+                {% endif %}
+            </div>
+            <div class="min-w-0">
+                <div class="fw-semibold text-ink text-truncate">{{ announcement.club.name|default:announcement.club }}</div>
+                {% if announcement.publisher or announcement.author %}
+                <div class="text-muted small text-truncate">
+                    Posted by {% firstof announcement.publisher.get_full_name announcement.publisher announcement.author.get_full_name announcement.author %}
+                </div>
+                {% endif %}
+            </div>
+            {% elif announcement.club_name or announcement.organization or announcement.source or announcement.publisher or announcement.author %}
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-megaphone"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="fw-semibold text-ink text-truncate">
+                    {% firstof announcement.club_name announcement.organization announcement.source announcement.publisher.get_full_name announcement.publisher announcement.author.get_full_name announcement.author %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+            {% if announcement.status %}
+                {% firstof announcement.status '' as ann_status_key %}
+                {% if ann_status_key|lower == 'published' %}
+                <span class="app-status-badge app-status-success">{% firstof announcement.get_status_display 'Published' %}</span>
+                {% elif ann_status_key|lower == 'draft' %}
+                <span class="app-status-badge app-status-warning">{% firstof announcement.get_status_display 'Draft' %}</span>
+                {% else %}
+                <span class="app-status-badge bg-light text-muted border">{% firstof announcement.get_status_display announcement.status %}</span>
+                {% endif %}
+            {% endif %}
+
+            {% if announcement.category %}
+            <span class="app-status-badge app-status-info">
+                {% firstof announcement.get_category_display announcement.category %}
+            </span>
+            {% endif %}
+
+            {% if announcement.scope %}
+            <span class="app-status-badge app-status-brand">
+                {% firstof announcement.get_scope_display announcement.scope %}
+            </span>
+            {% endif %}
+        </div>
+    </div>
+
+    {# Publication Date #}
+    {% if announcement.published_at or announcement.created_at %}
+    <div class="d-flex flex-wrap align-items-center gap-4 text-muted small mb-4">
+        {% if announcement.published_at %}
+        <span>
+            <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Published:
+            {% if announcement.published_at|date:"M j, Y" %}{{ announcement.published_at|date:"M j, Y" }}{% else %}{{ announcement.published_at }}{% endif %}
+        </span>
+        {% endif %}
+        {% if announcement.created_at %}
+        <span>
+            <i class="bi bi-clock me-1" aria-hidden="true"></i>Created:
+            {% if announcement.created_at|date:"M j, Y" %}{{ announcement.created_at|date:"M j, Y" }}{% else %}{{ announcement.created_at }}{% endif %}
+        </span>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {# Full Announcement Content #}
+    {% firstof announcement.content announcement.summary announcement.description '' as announcement_body %}
+    {% if announcement_body %}
+    <div class="club-detail-prose text-ink">
+        {{ announcement_body|linebreaksbr }}
+    </div>
+    {% else %}
+    <p class="text-muted mb-0">No announcement body text was provided.</p>
+    {% endif %}
+
+    {# Conditional Officer Management Footer #}
+    {% if announcement.edit_url and announcement.edit_url != '#' or announcement.delete_url and announcement.delete_url != '#' %}
+    <div class="manage-announcement-actions mt-4 pt-3 border-top">
+        {% if announcement.edit_url and announcement.edit_url != '#' %}
+        <a href="{{ announcement.edit_url }}" class="manage-announcement-action-btn">
+            <i class="bi bi-pencil-square" aria-hidden="true"></i>
+            <span>Edit</span>
+        </a>
+        {% endif %}
+
+        {% if announcement.delete_url and announcement.delete_url != '#' %}
+        <button
+            type="button"
+            class="manage-announcement-action-btn manage-announcement-action-danger"
+            data-bs-toggle="modal"
+            data-bs-target="#deleteAnnouncementModal"
+            data-delete-announcement-btn
+            data-delete-url="{{ announcement.delete_url }}"
+            data-announcement-title="{% firstof announcement.title 'this announcement' %}">
+            <i class="bi bi-trash" aria-hidden="true"></i>
+            <span>Delete</span>
+        </button>
+        {% endif %}
+    </div>
+    {% endif %}
+</article>
+
+{% if announcement.delete_url and announcement.delete_url != '#' %}
+{# Delete Confirmation Modal (handled by App.initManageAnnouncements() in static/js/main.js) #}
+<div class="modal fade" id="deleteAnnouncementModal" tabindex="-1" aria-labelledby="deleteAnnouncementModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="" id="deleteAnnouncementForm">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="deleteAnnouncementModalLabel">Delete Announcement</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">
+                        Are you sure you want to delete <strong id="deleteAnnouncementTitle">this announcement</strong>?
+                    </p>
+                    <p class="text-muted small mb-0">
+                        This action cannot be undone.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-app-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger" id="deleteAnnouncementSubmit" disabled>Delete Announcement</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% else %}
+<div class="surface-card empty-state">
+    <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+        <i class="bi bi-megaphone"></i>
+    </span>
+    <h2 class="h6 mb-0">Announcement not available</h2>
+    <p class="text-muted small mb-2">This announcement may have been removed or is not accessible.</p>
+    {% firstof manage_announcements_url announcements_url dashboard_url '' as empty_back_url %}
+    {% if empty_back_url and empty_back_url != '#' %}
+    <a href="{{ empty_back_url }}" class="btn-app-secondary">Back to Announcements</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
