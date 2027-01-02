@@ -2752,7 +2752,8 @@ const App = {
     },
 
     /**
-     * Filter event attendance records by student name, university ID, and attendance status.
+     * Filter event attendance records by student name, university ID, and attendance status,
+     * and handle FR-22 Record / Correct Attendance modal with CSRF POST and duplicate-submission guard.
      */
     initAttendanceManagement() {
         const searchInput = document.querySelector('[data-attendance-search]');
@@ -2761,56 +2762,168 @@ const App = {
         const items = Array.from(document.querySelectorAll('[data-attendance-item]'));
         const noResults = document.getElementById('attendanceNoResults');
 
-        if ((!searchInput && !statusSelect) || !items.length) {
-            return;
+        if ((searchInput || statusSelect) && items.length) {
+            const filterAttendance = () => {
+                const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                const status = statusSelect ? statusSelect.value.toLowerCase() : 'all';
+                let visibleCount = 0;
+
+                items.forEach((item) => {
+                    const name = (item.getAttribute('data-student-name') || '').toLowerCase();
+                    const uid = (item.getAttribute('data-university-id') || '').toLowerCase();
+                    const itemStatus = (item.getAttribute('data-status') || '').toLowerCase();
+
+                    const matchesQuery = !query || name.includes(query) || uid.includes(query);
+                    const matchesStatus = status === 'all' || itemStatus === status;
+                    const visible = matchesQuery && matchesStatus;
+
+                    item.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+                });
+
+                if (noResults) {
+                    noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+                }
+            };
+
+            if (searchInput) {
+                searchInput.addEventListener('input', filterAttendance);
+            }
+            if (statusSelect) {
+                statusSelect.addEventListener('change', filterAttendance);
+            }
+
+            clearButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (searchInput) {
+                        searchInput.value = '';
+                    }
+                    if (statusSelect) {
+                        statusSelect.value = 'all';
+                    }
+                    filterAttendance();
+                    if (searchInput) {
+                        searchInput.focus();
+                    }
+                });
+            });
         }
 
-        const filterAttendance = () => {
-            const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
-            const status = statusSelect ? statusSelect.value.toLowerCase() : 'all';
-            let visibleCount = 0;
+        const modal = document.getElementById('attendanceActionModal');
+        const form = document.getElementById('attendanceActionForm');
+        const modalTitle = document.getElementById('attendanceActionModalLabel');
+        const studentNameEl = document.getElementById('attendanceModalStudentName');
+        const universityIdEl = document.getElementById('attendanceModalUniversityId');
+        const statusInput = document.getElementById('id_attendance_status');
+        const statusErrorEl = document.getElementById('id_attendance_status_client_error');
+        const submitBtn = document.getElementById('attendanceActionSubmit');
+        const actionButtons = document.querySelectorAll('[data-attendance-action-btn]');
+        let isSubmitting = false;
 
-            items.forEach((item) => {
-                const name = (item.getAttribute('data-student-name') || '').toLowerCase();
-                const uid = (item.getAttribute('data-university-id') || '').toLowerCase();
-                const itemStatus = (item.getAttribute('data-status') || '').toLowerCase();
-
-                const matchesQuery = !query || name.includes(query) || uid.includes(query);
-                const matchesStatus = status === 'all' || itemStatus === status;
-                const visible = matchesQuery && matchesStatus;
-
-                item.classList.toggle('d-none', !visible);
-                if (visible) {
-                    visibleCount += 1;
-                }
-            });
-
-            if (noResults) {
-                noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+        const clearModalStatusError = () => {
+            if (statusInput) {
+                statusInput.classList.remove('is-invalid');
+                statusInput.removeAttribute('aria-invalid');
+            }
+            if (statusErrorEl) {
+                statusErrorEl.textContent = '';
+                statusErrorEl.classList.remove('d-block');
+                statusErrorEl.classList.add('d-none');
             }
         };
 
-        if (searchInput) {
-            searchInput.addEventListener('input', filterAttendance);
-        }
-        if (statusSelect) {
-            statusSelect.addEventListener('change', filterAttendance);
-        }
+        const resetAttendanceModal = () => {
+            isSubmitting = false;
+            if (form) {
+                form.setAttribute('action', '');
+            }
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Save Attendance';
+            }
+            if (modalTitle) {
+                modalTitle.textContent = 'Record Attendance';
+            }
+            if (studentNameEl) {
+                studentNameEl.textContent = 'Student';
+            }
+            if (universityIdEl) {
+                universityIdEl.textContent = 'University ID';
+            }
+            if (statusInput) {
+                statusInput.value = 'present';
+            }
+            clearModalStatusError();
+        };
 
-        clearButtons.forEach((btn) => {
-            btn.addEventListener('click', () => {
-                if (searchInput) {
-                    searchInput.value = '';
-                }
-                if (statusSelect) {
-                    statusSelect.value = 'all';
-                }
-                filterAttendance();
-                if (searchInput) {
-                    searchInput.focus();
-                }
+        if (modal && form && submitBtn) {
+            resetAttendanceModal();
+
+            actionButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const url = btn.getAttribute('data-record-url') || '';
+                    const studentName = (btn.getAttribute('data-student-name') || '').trim() || 'Student';
+                    const universityId = (btn.getAttribute('data-university-id') || '').trim() || 'Not provided';
+                    const currentStatus = (btn.getAttribute('data-current-status') || 'not_marked').toLowerCase();
+                    const isCorrection = currentStatus === 'present' || currentStatus === 'absent';
+
+                    if (this.isValidSameOriginUrl(url)) {
+                        isSubmitting = false;
+                        form.setAttribute('action', url.trim());
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = isCorrection ? 'Save Correction' : 'Record Attendance';
+                        if (modalTitle) {
+                            modalTitle.textContent = isCorrection ? 'Correct Attendance' : 'Record Attendance';
+                        }
+                        if (studentNameEl) {
+                            studentNameEl.textContent = studentName;
+                        }
+                        if (universityIdEl) {
+                            universityIdEl.textContent = universityId;
+                        }
+                        if (statusInput) {
+                            statusInput.value = isCorrection ? currentStatus : 'present';
+                        }
+                        clearModalStatusError();
+                    } else {
+                        resetAttendanceModal();
+                    }
+                });
             });
-        });
+
+            if (statusInput) {
+                statusInput.addEventListener('change', clearModalStatusError);
+            }
+
+            form.addEventListener('submit', (event) => {
+                const actionUrl = form.getAttribute('action') || '';
+                const selectedStatus = statusInput ? statusInput.value.trim().toLowerCase() : '';
+                if (isSubmitting || submitBtn.disabled || !this.isValidSameOriginUrl(actionUrl)) {
+                    event.preventDefault();
+                    return;
+                }
+                if (selectedStatus !== 'present' && selectedStatus !== 'absent') {
+                    event.preventDefault();
+                    if (statusInput) {
+                        statusInput.classList.add('is-invalid');
+                        statusInput.setAttribute('aria-invalid', 'true');
+                        statusInput.focus();
+                    }
+                    if (statusErrorEl) {
+                        statusErrorEl.textContent = 'Please select Present or Absent.';
+                        statusErrorEl.classList.remove('d-none');
+                        statusErrorEl.classList.add('d-block');
+                    }
+                    return;
+                }
+                isSubmitting = true;
+                submitBtn.disabled = true;
+            });
+
+            modal.addEventListener('hidden.bs.modal', resetAttendanceModal);
+        }
     },
 
     /**
