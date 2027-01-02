@@ -80,8 +80,96 @@
                         {% if active_page == 'announcements' %}<span class="app-nav-dot ms-auto" aria-hidden="true"></span>{% endif %}
                     </a>
                 </li>
+                {% if notifications_url and notifications_url != '#' %}
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link {% if active_page == 'notifications' %}active{% endif %}"
+                       href="{{ notifications_url }}"
+                       {% if active_page == 'notifications' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-bell" aria-hidden="true"></i>
+                        <span>Notifications</span>
+                        {% if unread_notifications_count %}
+                        <span class="badge rounded-pill text-bg-warning ms-auto">{{ unread_notifications_count }}</span>
+                        {% elif active_page == 'notifications' %}
+                        <span class="app-nav-dot ms-auto" aria-hidden="true"></span>
+                        {% endif %}
+                    </a>
+                </li>
+                {% endif %}
             </ul>
         </div>
+
+        {% if manage_clubs_url and manage_clubs_url != '#' or executive_url and executive_url != '#' %}
+        <!-- Club Management Section -->
+        <div class="app-nav-section mt-4">
+            <div class="app-nav-heading">Club Management</div>
+            <ul class="nav flex-column gap-1">
+                {% if manage_clubs_url and manage_clubs_url != '#' %}
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link {% if active_page == 'manage_clubs' %}active{% endif %}"
+                       href="{{ manage_clubs_url }}"
+                       {% if active_page == 'manage_clubs' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-building-gear" aria-hidden="true"></i>
+                        <span>Club Oversight</span>
+                        {% if active_page == 'manage_clubs' %}<span class="app-nav-dot ms-auto" aria-hidden="true"></span>{% endif %}
+                    </a>
+                </li>
+                {% endif %}
+                {% if executive_url and executive_url != '#' %}
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link {% if active_page == 'executive' %}active{% endif %}"
+                       href="{{ executive_url }}"
+                       {% if active_page == 'executive' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
+                        <span>Executive Dashboard</span>
+                        {% if active_page == 'executive' %}<span class="app-nav-dot ms-auto" aria-hidden="true"></span>{% endif %}
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if verifications_url and verifications_url != '#' or users_url and users_url != '#' or audit_url and audit_url != '#' %}
+        <!-- Administration Section -->
+        <div class="app-nav-section mt-4">
+            <div class="app-nav-heading">Administration</div>
+            <ul class="nav flex-column gap-1">
+                {% if verifications_url and verifications_url != '#' %}
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link {% if active_page == 'verifications' %}active{% endif %}"
+                       href="{{ verifications_url }}"
+                       {% if active_page == 'verifications' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-person-check" aria-hidden="true"></i>
+                        <span>Verifications</span>
+                        {% if active_page == 'verifications' %}<span class="app-nav-dot ms-auto" aria-hidden="true"></span>{% endif %}
+                    </a>
+                </li>
+                {% endif %}
+                {% if users_url and users_url != '#' %}
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link {% if active_page == 'users' %}active{% endif %}"
+                       href="{{ users_url }}"
+                       {% if active_page == 'users' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-people-fill" aria-hidden="true"></i>
+                        <span>User Management</span>
+                        {% if active_page == 'users' %}<span class="app-nav-dot ms-auto" aria-hidden="true"></span>{% endif %}
+                    </a>
+                </li>
+                {% endif %}
+                {% if audit_url and audit_url != '#' %}
+                <li class="nav-item">
+                    <a class="nav-link app-nav-link {% if active_page == 'audit' %}active{% endif %}"
+                       href="{{ audit_url }}"
+                       {% if active_page == 'audit' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-shield-check" aria-hidden="true"></i>
+                        <span>Audit Log</span>
+                        {% if active_page == 'audit' %}<span class="app-nav-dot ms-auto" aria-hidden="true"></span>{% endif %}
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </div>
+        {% endif %}
 
         <!-- Account Section -->
         <div class="app-nav-section mt-4">

@@ -702,6 +702,29 @@ a:hover {
     box-shadow: var(--shadow-md);
 }
 
+.app-notif-dropdown {
+    width: min(21rem, calc(100vw - 2rem));
+    max-width: 100%;
+}
+
+.app-notif-list {
+    max-height: 18rem;
+    overflow-y: auto;
+}
+
+.app-notif-item {
+    white-space: normal;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.app-notif-item:last-child {
+    border-bottom: 0;
+}
+
+.app-notif-unread {
+    background-color: var(--color-bg-warm);
+}
+
 /* ==========================================================================
    Dashboard Header, Welcome Hero, Stat Cards & Activity Panels
    ========================================================================== */

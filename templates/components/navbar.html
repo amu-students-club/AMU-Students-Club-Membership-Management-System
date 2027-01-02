@@ -36,15 +36,57 @@
                     <span class="visually-hidden">{{ unread_notifications_count }} unread notifications</span>
                     {% endif %}
                 </button>
-                <div class="dropdown-menu dropdown-menu-end app-dropdown-menu shadow-sm" aria-labelledby="notificationsDropdown">
-                    <div class="dropdown-header d-flex justify-content-between align-items-center">
+                <div class="dropdown-menu dropdown-menu-end app-dropdown-menu app-notif-dropdown shadow-sm" aria-labelledby="notificationsDropdown">
+                    <div class="dropdown-header d-flex justify-content-between align-items-center gap-2">
                         <span class="fw-semibold text-ink">Notifications</span>
-                        <span class="app-status-badge app-status-info">{{ unread_notifications_count|default:'0' }}</span>
+                        <span class="app-status-badge app-status-info">{{ unread_notifications_count|default:'0' }} unread</span>
                     </div>
-                    <div class="dropdown-divider"></div>
-                    <div class="px-3 py-2 text-muted small">
-                        No notifications available.
+                    <div class="dropdown-divider my-0"></div>
+
+                    {% if recent_notifications %}
+                    <div class="app-notif-list">
+                        {% for notification in recent_notifications %}
+                            {% firstof notification.target_url notification.url '' as notif_link %}
+                            {% firstof notification.title notification.message notification.body 'Notification' as notif_text %}
+                            {% firstof notification.message notification.body '' as notif_desc %}
+                            {% if notif_link and notif_link != '#' %}
+                            <a class="dropdown-item app-notif-item py-2 px-3 {% if notification.is_read is False %}app-notif-unread{% endif %}" href="{{ notif_link }}">
+                            {% else %}
+                            <div class="dropdown-item-text app-notif-item py-2 px-3 {% if notification.is_read is False %}app-notif-unread{% endif %}">
+                            {% endif %}
+                                <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                                    <span class="small {% if notification.is_read is False %}fw-semibold text-ink{% else %}text-muted{% endif %} text-break">{{ notif_text }}</span>
+                                    {% if notification.is_read is False %}
+                                    <span class="app-status-badge app-status-brand flex-shrink-0">Unread</span>
+                                    {% endif %}
+                                </div>
+                                {% if notif_desc %}
+                                <div class="text-muted small text-break mb-1">{{ notif_desc|truncatewords:14 }}</div>
+                                {% endif %}
+                                {% if notification.created_at %}
+                                <div class="text-muted" style="font-size: 0.75rem;">
+                                    <i class="bi bi-clock me-1" aria-hidden="true"></i>{% if notification.created_at|date:"M j, g:i A" %}{{ notification.created_at|date:"M j, g:i A" }}{% else %}{{ notification.created_at }}{% endif %}
+                                </div>
+                                {% endif %}
+                            {% if notif_link and notif_link != '#' %}
+                            </a>
+                            {% else %}
+                            </div>
+                            {% endif %}
+                        {% endfor %}
                     </div>
+                    {% else %}
+                    <div class="px-3 py-3 text-center text-muted small">
+                        No recent notifications.
+                    </div>
+                    {% endif %}
+
+                    {% if notifications_url and notifications_url != '#' %}
+                    <div class="dropdown-divider my-0"></div>
+                    <a class="dropdown-item text-center fw-semibold py-2" href="{{ notifications_url }}">
+                        View all notifications
+                    </a>
+                    {% endif %}
                 </div>
             </div>
 
