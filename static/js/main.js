@@ -29,6 +29,167 @@ const App = {
         this.initLibraryManagement();
         this.initLibraryCatalogue();
         this.initClubGallery();
+        this.initClubReports();
+    },
+
+    /**
+     * Filter club reports by title/period and status with live result count,
+     * prevent duplicate report form submissions, and handle submit confirmation modal.
+     */
+    initClubReports() {
+        const searchInput = document.querySelector('[data-reports-search]');
+        const statusSelect = document.querySelector('[data-reports-status]');
+        const clearButtons = document.querySelectorAll('[data-reports-clear]');
+        const items = Array.from(document.querySelectorAll('[data-report-item]'));
+        const noResults = document.getElementById('clubReportsNoResults');
+        const countEl = document.getElementById('clubReportsResultCount');
+
+        if ((searchInput || statusSelect) && items.length) {
+            const filterReports = () => {
+                const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                const status = statusSelect ? statusSelect.value.toLowerCase() : 'all';
+                const total = items.length;
+                let visibleCount = 0;
+
+                items.forEach((item) => {
+                    const title = (item.getAttribute('data-report-title') || '').toLowerCase();
+                    const period = (item.getAttribute('data-report-period') || '').toLowerCase();
+                    const itemStatus = (item.getAttribute('data-report-status') || '').toLowerCase();
+
+                    const matchesQuery = !query || title.includes(query) || period.includes(query);
+                    const matchesStatus = status === 'all' || itemStatus === status;
+                    const visible = matchesQuery && matchesStatus;
+
+                    item.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+                });
+
+                if (countEl) {
+                    const noun = total === 1 ? 'report' : 'reports';
+                    countEl.textContent = visibleCount === total
+                        ? `Showing ${total} ${noun}`
+                        : `Showing ${visibleCount} of ${total} ${noun}`;
+                }
+
+                if (noResults) {
+                    noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+                }
+            };
+
+            filterReports();
+
+            if (searchInput) {
+                searchInput.addEventListener('input', filterReports);
+            }
+            if (statusSelect) {
+                statusSelect.addEventListener('change', filterReports);
+            }
+
+            clearButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (searchInput) {
+                        searchInput.value = '';
+                    }
+                    if (statusSelect) {
+                        statusSelect.value = 'all';
+                    }
+                    filterReports();
+                    if (searchInput) {
+                        searchInput.focus();
+                    }
+                });
+            });
+        }
+
+        const reportForm = document.querySelector('[data-report-form]');
+        if (reportForm) {
+            const submitBtns = Array.from(reportForm.querySelectorAll('[data-report-submit-btn]'));
+            let isSubmitting = false;
+
+            reportForm.addEventListener('submit', (event) => {
+                if (isSubmitting) {
+                    event.preventDefault();
+                    return;
+                }
+                isSubmitting = true;
+                reportForm.setAttribute('aria-busy', 'true');
+                window.setTimeout(() => {
+                    submitBtns.forEach((btn) => {
+                        btn.disabled = true;
+                    });
+                }, 0);
+            });
+        }
+
+        const submitModal = document.getElementById('submitReportModal');
+        const submitForm = document.getElementById('submitReportForm');
+        const submitTitleEl = document.getElementById('submitReportTitle');
+        const submitConfirmBtn = document.getElementById('submitReportConfirmBtn');
+        const submitButtons = document.querySelectorAll('[data-submit-report-btn]');
+        const defaultTitle = 'this report';
+
+        const isValidSameOriginUrl = (rawUrl) => {
+            if (!rawUrl) {
+                return false;
+            }
+            const trimmed = rawUrl.trim();
+            if (!trimmed || trimmed === '#' || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+                return false;
+            }
+            try {
+                const parsed = new URL(trimmed, window.location.href);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                    return false;
+                }
+                return parsed.origin === window.location.origin;
+            } catch (err) {
+                return false;
+            }
+        };
+
+        const resetSubmitModal = () => {
+            if (submitForm) {
+                submitForm.setAttribute('action', '');
+            }
+            if (submitConfirmBtn) {
+                submitConfirmBtn.disabled = true;
+            }
+            if (submitTitleEl) {
+                submitTitleEl.textContent = defaultTitle;
+            }
+        };
+
+        if (submitModal && submitForm && submitConfirmBtn) {
+            resetSubmitModal();
+
+            submitButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const url = btn.getAttribute('data-submit-url') || '';
+                    const title = (btn.getAttribute('data-report-title') || '').trim() || defaultTitle;
+
+                    if (isValidSameOriginUrl(url)) {
+                        submitForm.setAttribute('action', url.trim());
+                        submitConfirmBtn.disabled = false;
+                        if (submitTitleEl) {
+                            submitTitleEl.textContent = title;
+                        }
+                    } else {
+                        resetSubmitModal();
+                    }
+                });
+            });
+
+            submitForm.addEventListener('submit', (event) => {
+                const actionUrl = submitForm.getAttribute('action') || '';
+                if (submitConfirmBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
+                    event.preventDefault();
+                }
+            });
+
+            submitModal.addEventListener('hidden.bs.modal', resetSubmitModal);
+        }
     },
 
     /**
