@@ -1,0 +1,384 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Club Gallery | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Club Gallery Management (SRS v3.0, FR-33)
+  Route: /manage/<club-slug>/gallery/
+
+  Proposed / Potential Django context contract (subject to backend confirmation):
+  - club: selected club object (expects club.name, optional club.detail_url)
+  - gallery_images: iterable of gallery image records with:
+      image (ImageField), caption, visibility / get_visibility_display (or is_visible),
+      created_at, optional edit_url, delete_url
+  - upload_form: optional Django Form or ModelForm for uploading a gallery image
+  - upload_url: optional POST endpoint URL for uploading images (rendered only when provided and != '#')
+  - club_detail_url, dashboard_url: optional navigation URLs (rendered only when provided and != '#')
+  - active_page: 'gallery' or 'manage_clubs'
+
+  Security note:
+  - Client-side file type/size validation is for usability only.
+  - Backend must independently validate file content, MIME type (JPG/PNG), max size (2 MB),
+    strip image metadata, enforce officer permissions, and verify publication consent.
+#}
+
+{# Header #}
+<div class="dashboard-page-header">
+    <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h1 class="page-title mb-0">Club Gallery</h1>
+            {% if club %}
+            <span class="app-status-badge app-status-brand">{% firstof club.name club %}</span>
+            {% endif %}
+        </div>
+        <p class="text-muted mb-0">
+            Upload, organize, and manage photo visibility and captions for {% firstof club.name club 'this club' %}.
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        {% firstof club_detail_url club.detail_url '' as back_club_url %}
+        {% if back_club_url and back_club_url != '#' %}
+        <a href="{{ back_club_url }}" class="btn-app-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Back to Club Details</span>
+        </a>
+        {% endif %}
+        {% if dashboard_url and dashboard_url != '#' %}
+        <a href="{{ dashboard_url }}" class="btn-app-secondary">
+            <i class="bi bi-grid" aria-hidden="true"></i>
+            <span>Back to Dashboard</span>
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} mb-4" role="alert">
+        {{ message }}
+    </div>
+    {% endfor %}
+{% endif %}
+
+{# Image Upload Form (rendered when upload_url or upload_form is provided) #}
+{% if upload_url and upload_url != '#' or upload_form %}
+<section class="surface-card p-4 mb-4" aria-labelledby="galleryUploadHeading">
+    <h2 class="h5 mb-1" id="galleryUploadHeading">Upload Gallery Image</h2>
+    <p class="text-muted small mb-3">
+        Add a JPG or PNG photo (maximum 2 MB) with a caption, visibility setting, and publication consent.
+    </p>
+
+    {% if upload_form.non_field_errors %}
+    <div class="alert alert-danger mb-3" role="alert">
+        {% for error in upload_form.non_field_errors %}
+        <div>{{ error }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <form
+        method="post"
+        {% if upload_url and upload_url != '#' %}action="{{ upload_url }}"{% endif %}
+        enctype="multipart/form-data"
+        id="galleryUploadForm"
+        data-gallery-upload-form>
+        {% csrf_token %}
+
+        <div class="row g-3">
+            <div class="col-12 col-lg-6">
+                <label for="id_gallery_image" class="form-label fw-medium">
+                    Image File <span class="text-danger" aria-hidden="true">*</span>
+                </label>
+                <div class="d-flex flex-wrap gap-2">
+                    <input
+                        type="file"
+                        id="id_gallery_image"
+                        name="image"
+                        accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                        data-max-size-bytes="2097152"
+                        class="form-control app-form-control flex-grow-1 {% if upload_form.image.errors %}is-invalid{% endif %}"
+                        aria-describedby="id_gallery_image_help id_gallery_image_client_error{% if upload_form.image.errors %} id_gallery_image_error{% endif %}"
+                        {% if upload_form.image.errors %}aria-invalid="true"{% endif %}
+                        required>
+                    <button
+                        type="button"
+                        id="galleryImageClearBtn"
+                        class="btn-app-secondary d-none"
+                        aria-label="Clear selected image">
+                        Clear
+                    </button>
+                </div>
+                <div id="id_gallery_image_help" class="form-text">
+                    Accepted formats: JPG/JPEG or PNG. Maximum size: 2 MB.
+                </div>
+                <div id="id_gallery_image_client_error" class="invalid-feedback d-none" role="alert"></div>
+                {% if upload_form.image.errors %}
+                <div id="id_gallery_image_error" class="invalid-feedback d-block">
+                    {% for error in upload_form.image.errors %}{{ error }}{% endfor %}
+                </div>
+                {% endif %}
+
+                <div id="galleryImagePreviewWrap" class="mt-3 d-none">
+                    <div class="small fw-medium text-muted mb-1">Selected Image Preview</div>
+                    <div class="membership-logo-sm" style="width: 8rem; height: 5.5rem;">
+                        <img id="galleryImagePreviewImg" src="" alt="Selected gallery image preview" style="object-fit: cover;">
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-6">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label for="id_gallery_caption" class="form-label fw-medium">
+                            Caption
+                        </label>
+                        <input
+                            type="text"
+                            id="id_gallery_caption"
+                            name="caption"
+                            value="{{ upload_form.caption.value|default:'' }}"
+                            maxlength="200"
+                            class="form-control app-form-control {% if upload_form.caption.errors %}is-invalid{% endif %}"
+                            placeholder="Brief description of the photo..."
+                            {% if upload_form.caption.errors %}aria-describedby="id_gallery_caption_error" aria-invalid="true"{% endif %}>
+                        {% if upload_form.caption.errors %}
+                        <div id="id_gallery_caption_error" class="invalid-feedback d-block">
+                            {% for error in upload_form.caption.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-12">
+                        <label for="id_gallery_visibility" class="form-label fw-medium">
+                            Visibility <span class="text-danger" aria-hidden="true">*</span>
+                        </label>
+                        <select
+                            id="id_gallery_visibility"
+                            name="visibility"
+                            class="form-select app-form-control {% if upload_form.visibility.errors %}is-invalid{% endif %}"
+                            {% if upload_form.visibility.errors %}aria-describedby="id_gallery_visibility_error" aria-invalid="true"{% endif %}
+                            required>
+                            {% if upload_form.visibility.field.choices %}
+                                {% for value, label in upload_form.visibility.field.choices %}
+                                    {% if value %}
+                                    <option value="{{ value }}" {% if upload_form.visibility.value|stringformat:'s' == value|stringformat:'s' %}selected{% endif %}>{{ label }}</option>
+                                    {% endif %}
+                                {% endfor %}
+                            {% else %}
+                                <option value="visible" {% if upload_form.visibility.value == 'visible' or not upload_form.visibility.value %}selected{% endif %}>Visible</option>
+                                <option value="hidden" {% if upload_form.visibility.value == 'hidden' %}selected{% endif %}>Hidden</option>
+                            {% endif %}
+                        </select>
+                        {% if upload_form.visibility.errors %}
+                        <div id="id_gallery_visibility_error" class="invalid-feedback d-block">
+                            {% for error in upload_form.visibility.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12">
+                <div class="form-check">
+                    <input
+                        type="checkbox"
+                        class="form-check-input {% if upload_form.consent.errors %}is-invalid{% endif %}"
+                        id="id_gallery_consent"
+                        name="consent"
+                        {% if upload_form.consent.value %}checked{% endif %}
+                        {% if upload_form.consent.errors %}aria-describedby="id_gallery_consent_error" aria-invalid="true"{% endif %}
+                        required>
+                    <label class="form-check-label small" for="id_gallery_consent">
+                        I confirm that the club has permission to publish this image on the university portal.
+                        <span class="text-danger" aria-hidden="true">*</span>
+                    </label>
+                    {% if upload_form.consent.errors %}
+                    <div id="id_gallery_consent_error" class="invalid-feedback d-block">
+                        {% for error in upload_form.consent.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-end gap-2 mt-4">
+            <button type="submit" class="btn-app-primary" {% if not upload_url or upload_url == '#' %}disabled{% endif %}>
+                <i class="bi bi-upload" aria-hidden="true"></i>
+                <span>Upload Image</span>
+            </button>
+        </div>
+    </form>
+</section>
+{% endif %}
+
+{# Gallery Search, Filter & Grid #}
+<section aria-labelledby="galleryImagesHeading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="h5 mb-0" id="galleryImagesHeading">Gallery Images</h2>
+        <span
+            id="galleryResultCount"
+            class="text-muted small fw-medium"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true">
+            Showing {{ gallery_images|length|default:0 }} {% if gallery_images|length == 1 %}image{% else %}images{% endif %}
+        </span>
+    </div>
+
+    <div class="surface-card p-3 mb-4" aria-label="Search and filter gallery images">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-6">
+                <div class="club-search-wrap">
+                    <label for="gallerySearchInput" class="visually-hidden">Search gallery images by caption</label>
+                    <i class="bi bi-search club-search-icon" aria-hidden="true"></i>
+                    <input
+                        type="search"
+                        id="gallerySearchInput"
+                        class="form-control app-form-control club-search-input"
+                        placeholder="Search images by caption..."
+                        autocomplete="off"
+                        data-gallery-search>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-4">
+                <label for="galleryVisibilityFilter" class="visually-hidden">Filter images by visibility</label>
+                <select id="galleryVisibilityFilter" class="form-select app-form-control" data-gallery-visibility>
+                    <option value="all">All visibility states</option>
+                    <option value="visible">Visible</option>
+                    <option value="hidden">Hidden</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-2 d-grid">
+                <button type="button" class="btn-app-secondary w-100" data-gallery-clear>
+                    Clear filters
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 g-lg-4" id="galleryGrid">
+        {% for item in gallery_images %}
+        {% firstof item.caption 'Club gallery image' as img_caption %}
+        {% if item.visibility %}
+            {% firstof item.visibility '' as img_vis_key %}
+            {% firstof item.get_visibility_display item.visibility 'Status unavailable' as img_vis_label %}
+        {% elif item.is_visible is True %}
+            {% firstof 'visible' '' as img_vis_key %}
+            {% firstof 'Visible' '' as img_vis_label %}
+        {% elif item.is_visible is False %}
+            {% firstof 'hidden' '' as img_vis_key %}
+            {% firstof 'Hidden' '' as img_vis_label %}
+        {% else %}
+            {% firstof '' '' as img_vis_key %}
+            {% firstof 'Status unavailable' '' as img_vis_label %}
+        {% endif %}
+        <div
+            class="col-12 col-sm-6 col-xl-4"
+            data-gallery-item
+            data-gallery-caption="{{ img_caption|lower }}"
+            data-gallery-visibility="{{ img_vis_key|lower }}">
+            <article class="surface-card club-card h-100">
+                <div class="club-card-media">
+                    {% if item.image %}
+                    <img src="{{ item.image.url }}" alt="{{ img_caption }}" class="club-card-img" loading="lazy">
+                    {% else %}
+                    <div class="club-card-fallback" role="img" aria-label="{{ img_caption }}">
+                        <i class="bi bi-image" aria-hidden="true"></i>
+                    </div>
+                    {% endif %}
+
+                    <span class="app-status-badge {% if img_vis_key|lower == 'visible' %}app-status-success{% elif img_vis_key|lower == 'hidden' %}app-status-warning{% else %}bg-light text-muted border{% endif %} club-card-badge">
+                        {{ img_vis_label }}
+                    </span>
+                </div>
+
+                <div class="club-card-body">
+                    <p class="fw-medium text-ink small mb-2 flex-grow-1">{{ img_caption }}</p>
+
+                    {% if item.created_at %}
+                    <div class="text-muted small mb-3">
+                        <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{% if item.created_at|date:"M j, Y" %}{{ item.created_at|date:"M j, Y" }}{% else %}{{ item.created_at }}{% endif %}
+                    </div>
+                    {% endif %}
+
+                    {% if item.edit_url and item.edit_url != '#' or item.delete_url and item.delete_url != '#' %}
+                    <div class="manage-announcement-actions mt-auto justify-content-start">
+                        {% if item.edit_url and item.edit_url != '#' %}
+                        <a href="{{ item.edit_url }}" class="manage-announcement-action-btn">
+                            <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                            <span>Edit</span>
+                        </a>
+                        {% endif %}
+
+                        {% if item.delete_url and item.delete_url != '#' %}
+                        <button
+                            type="button"
+                            class="manage-announcement-action-btn manage-announcement-action-danger"
+                            data-bs-toggle="modal"
+                            data-bs-target="#deleteGalleryModal"
+                            data-delete-gallery-btn
+                            data-delete-url="{{ item.delete_url }}"
+                            data-gallery-caption="{{ img_caption }}">
+                            <i class="bi bi-trash" aria-hidden="true"></i>
+                            <span>Delete</span>
+                        </button>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </article>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="surface-card empty-state">
+                <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                    <i class="bi bi-images"></i>
+                </span>
+                <h3 class="h6 mb-0">No gallery images yet</h3>
+                <p class="text-muted small mb-0">Photos uploaded for this club will appear here.</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div id="galleryNoResults" class="surface-card empty-state d-none mt-3" role="status" aria-live="polite">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-search"></i>
+        </span>
+        <h3 class="h6 mb-0">No matching gallery images</h3>
+        <p class="text-muted small mb-2">Try a different caption keyword or visibility filter.</p>
+        <button type="button" class="btn-app-secondary" data-gallery-clear>Clear filters</button>
+    </div>
+</section>
+
+{# Delete Confirmation Modal (submits POST form with CSRF token) #}
+<div class="modal fade" id="deleteGalleryModal" tabindex="-1" aria-labelledby="deleteGalleryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="" id="deleteGalleryForm">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="deleteGalleryModalLabel">Delete Gallery Image</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">
+                        Are you sure you want to delete <strong id="deleteGalleryCaption">this image</strong>?
+                    </p>
+                    <p class="text-muted small mb-0">
+                        This action cannot be undone.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-app-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger" id="deleteGallerySubmit" disabled>Delete Image</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

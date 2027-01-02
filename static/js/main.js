@@ -28,6 +28,245 @@ const App = {
         this.initManagePrograms();
         this.initLibraryManagement();
         this.initLibraryCatalogue();
+        this.initClubGallery();
+    },
+
+    /**
+     * Filter club gallery images, validate & preview upload files (JPG/PNG <= 2 MB),
+     * and safely handle the delete confirmation modal.
+     */
+    initClubGallery() {
+        const searchInput = document.querySelector('[data-gallery-search]');
+        const visibilitySelect = document.querySelector('[data-gallery-visibility]');
+        const clearButtons = document.querySelectorAll('[data-gallery-clear]');
+        const items = Array.from(document.querySelectorAll('[data-gallery-item]'));
+        const noResults = document.getElementById('galleryNoResults');
+        const countEl = document.getElementById('galleryResultCount');
+
+        if ((searchInput || visibilitySelect) && items.length) {
+            const filterGallery = () => {
+                const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                const visibility = visibilitySelect ? visibilitySelect.value.toLowerCase() : 'all';
+                const total = items.length;
+                let visibleCount = 0;
+
+                items.forEach((item) => {
+                    const caption = (item.getAttribute('data-gallery-caption') || '').toLowerCase();
+                    const itemVisibility = (item.getAttribute('data-gallery-visibility') || '').toLowerCase();
+
+                    const matchesQuery = !query || caption.includes(query);
+                    const matchesVisibility = visibility === 'all' || itemVisibility === visibility;
+                    const visible = matchesQuery && matchesVisibility;
+
+                    item.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+                });
+
+                if (countEl) {
+                    const noun = total === 1 ? 'image' : 'images';
+                    countEl.textContent = visibleCount === total
+                        ? `Showing ${total} ${noun}`
+                        : `Showing ${visibleCount} of ${total} ${noun}`;
+                }
+
+                if (noResults) {
+                    noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+                }
+            };
+
+            filterGallery();
+
+            if (searchInput) {
+                searchInput.addEventListener('input', filterGallery);
+            }
+            if (visibilitySelect) {
+                visibilitySelect.addEventListener('change', filterGallery);
+            }
+
+            clearButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (searchInput) {
+                        searchInput.value = '';
+                    }
+                    if (visibilitySelect) {
+                        visibilitySelect.value = 'all';
+                    }
+                    filterGallery();
+                    if (searchInput) {
+                        searchInput.focus();
+                    }
+                });
+            });
+        }
+
+        const fileInput = document.getElementById('id_gallery_image');
+        const clearFileBtn = document.getElementById('galleryImageClearBtn');
+        const clientError = document.getElementById('id_gallery_image_client_error');
+        const serverError = document.getElementById('id_gallery_image_error');
+        const previewWrap = document.getElementById('galleryImagePreviewWrap');
+        const previewImg = document.getElementById('galleryImagePreviewImg');
+        let activeObjectUrl = null;
+
+        if (fileInput) {
+            const maxBytes = Number(fileInput.getAttribute('data-max-size-bytes')) || 2 * 1024 * 1024;
+            const allowedMimeTypes = ['image/jpeg', 'image/png'];
+            const allowedExtensions = ['.jpg', '.jpeg', '.png'];
+
+            const clearPreview = () => {
+                if (activeObjectUrl) {
+                    URL.revokeObjectURL(activeObjectUrl);
+                    activeObjectUrl = null;
+                }
+                if (previewImg) {
+                    previewImg.removeAttribute('src');
+                }
+                if (previewWrap) {
+                    previewWrap.classList.add('d-none');
+                }
+                if (clearFileBtn) {
+                    clearFileBtn.classList.add('d-none');
+                }
+            };
+
+            const setFileError = (message) => {
+                fileInput.setCustomValidity('');
+                if (message) {
+                    fileInput.classList.add('is-invalid');
+                    fileInput.setAttribute('aria-invalid', 'true');
+                    if (clientError) {
+                        clientError.textContent = message;
+                        clientError.classList.remove('d-none');
+                        clientError.classList.add('d-block');
+                    }
+                    clearPreview();
+                } else {
+                    if (!serverError) {
+                        fileInput.classList.remove('is-invalid');
+                        fileInput.removeAttribute('aria-invalid');
+                    }
+                    if (clientError) {
+                        clientError.textContent = '';
+                        clientError.classList.remove('d-block');
+                        clientError.classList.add('d-none');
+                    }
+                }
+            };
+
+            fileInput.addEventListener('change', () => {
+                const file = fileInput.files && fileInput.files[0];
+                if (!file) {
+                    setFileError('');
+                    clearPreview();
+                    return;
+                }
+
+                const lowerName = file.name.toLowerCase();
+                const validExt = allowedExtensions.some((ext) => lowerName.endsWith(ext));
+                const validMime = !file.type || allowedMimeTypes.includes(file.type);
+
+                if (!validExt || !validMime) {
+                    fileInput.value = '';
+                    setFileError('Please select a JPG or PNG image file.');
+                    return;
+                }
+
+                if (file.size > maxBytes) {
+                    fileInput.value = '';
+                    setFileError('The selected image exceeds the 2 MB maximum file size.');
+                    return;
+                }
+
+                setFileError('');
+                clearPreview();
+                if (previewWrap && previewImg) {
+                    activeObjectUrl = URL.createObjectURL(file);
+                    previewImg.src = activeObjectUrl;
+                    previewWrap.classList.remove('d-none');
+                }
+                if (clearFileBtn) {
+                    clearFileBtn.classList.remove('d-none');
+                }
+            });
+
+            if (clearFileBtn) {
+                clearFileBtn.addEventListener('click', () => {
+                    fileInput.value = '';
+                    setFileError('');
+                    clearPreview();
+                    fileInput.focus();
+                });
+            }
+        }
+
+        const deleteModal = document.getElementById('deleteGalleryModal');
+        const deleteForm = document.getElementById('deleteGalleryForm');
+        const deleteCaptionEl = document.getElementById('deleteGalleryCaption');
+        const deleteSubmitBtn = document.getElementById('deleteGallerySubmit');
+        const deleteButtons = document.querySelectorAll('[data-delete-gallery-btn]');
+        const defaultCaption = 'this image';
+
+        const isValidSameOriginUrl = (rawUrl) => {
+            if (!rawUrl) {
+                return false;
+            }
+            const trimmed = rawUrl.trim();
+            if (!trimmed || trimmed === '#' || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+                return false;
+            }
+            try {
+                const parsed = new URL(trimmed, window.location.href);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                    return false;
+                }
+                return parsed.origin === window.location.origin;
+            } catch (err) {
+                return false;
+            }
+        };
+
+        const resetDeleteModal = () => {
+            if (deleteForm) {
+                deleteForm.setAttribute('action', '');
+            }
+            if (deleteSubmitBtn) {
+                deleteSubmitBtn.disabled = true;
+            }
+            if (deleteCaptionEl) {
+                deleteCaptionEl.textContent = defaultCaption;
+            }
+        };
+
+        if (deleteModal && deleteForm && deleteSubmitBtn) {
+            resetDeleteModal();
+
+            deleteButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const url = btn.getAttribute('data-delete-url') || '';
+                    const caption = (btn.getAttribute('data-gallery-caption') || '').trim() || defaultCaption;
+
+                    if (isValidSameOriginUrl(url)) {
+                        deleteForm.setAttribute('action', url.trim());
+                        deleteSubmitBtn.disabled = false;
+                        if (deleteCaptionEl) {
+                            deleteCaptionEl.textContent = caption;
+                        }
+                    } else {
+                        resetDeleteModal();
+                    }
+                });
+            });
+
+            deleteForm.addEventListener('submit', (event) => {
+                const actionUrl = deleteForm.getAttribute('action') || '';
+                if (deleteSubmitBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
+                    event.preventDefault();
+                }
+            });
+
+            deleteModal.addEventListener('hidden.bs.modal', resetDeleteModal);
+        }
     },
 
     /**
