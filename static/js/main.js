@@ -16,6 +16,7 @@ const App = {
         this.initPasswordMatch();
         this.initIdPhotoValidation();
         this.initClubSearch();
+        this.initClubPlainTextLists();
         this.initCharCounters();
         this.initApplicationReview();
         this.initClubMembersFilter();
@@ -3897,6 +3898,63 @@ const App = {
                     showClientError(message);
                 }
             });
+        });
+    },
+
+    /**
+     * Format plain-text club aims and activities lines (# prefix -> group headings,
+     * ordinary non-empty lines -> list items) safely using DOM text nodes.
+     */
+    initClubPlainTextLists(root = document) {
+        const sources = root.querySelectorAll('[data-club-plain-list]');
+        if (!sources.length) {
+            return;
+        }
+
+        sources.forEach((sourceEl) => {
+            const rawText = sourceEl.textContent || '';
+            const lines = rawText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+            if (!lines.length) {
+                return;
+            }
+
+            const container = document.createElement('div');
+            container.className = 'club-formatted-list';
+            if (sourceEl.classList.contains('text-muted')) {
+                container.classList.add('text-muted');
+            } else if (sourceEl.classList.contains('text-ink')) {
+                container.classList.add('text-ink');
+            }
+
+            let currentList = null;
+
+            lines.forEach((line) => {
+                if (line.startsWith('#')) {
+                    const headingText = line.replace(/^#+\s*/, '').trim();
+                    if (!headingText) {
+                        return;
+                    }
+                    const heading = document.createElement('h3');
+                    heading.className = 'club-plain-group-heading';
+                    heading.textContent = headingText;
+                    container.appendChild(heading);
+                    currentList = null;
+                    return;
+                }
+
+                if (!currentList) {
+                    currentList = document.createElement('ul');
+                    currentList.className = 'club-plain-items';
+                    container.appendChild(currentList);
+                }
+                const item = document.createElement('li');
+                item.textContent = line;
+                currentList.appendChild(item);
+            });
+
+            if (container.childNodes.length && sourceEl.parentNode) {
+                sourceEl.parentNode.replaceChild(container, sourceEl);
+            }
         });
     },
 

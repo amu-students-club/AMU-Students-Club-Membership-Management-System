@@ -39,12 +39,25 @@
                 </div>
 
                 <div class="club-detail-hero-cta">
-                    <a
-                        href="{% if request.user.is_authenticated %}{{ join_club_url|default:'#' }}{% else %}{{ login_url|default:'#' }}{% endif %}"
-                        class="btn-app-primary club-detail-join-btn">
-                        <i class="bi bi-person-plus" aria-hidden="true"></i>
-                        <span>Join Club</span>
-                    </a>
+                    {% if request.user.is_authenticated %}
+                        {% if join_club_url and join_club_url != '#' %}
+                        <a href="{{ join_club_url }}" class="btn-app-primary club-detail-join-btn">
+                            <i class="bi bi-person-plus" aria-hidden="true"></i>
+                            <span>Join Club</span>
+                        </a>
+                        {% else %}
+                        <span class="app-status-badge bg-light text-dark border">Membership action unavailable</span>
+                        {% endif %}
+                    {% else %}
+                        {% if login_url and login_url != '#' %}
+                        <a href="{{ login_url }}" class="btn-app-primary club-detail-join-btn">
+                            <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                            <span>Sign in to Join</span>
+                        </a>
+                        {% else %}
+                        <span class="app-status-badge bg-light text-dark border">Sign in to join</span>
+                        {% endif %}
+                    {% endif %}
                 </div>
             </div>
         </section>
@@ -66,7 +79,7 @@
                     <section class="club-editorial-section" aria-labelledby="club-activities-heading">
                         <div class="club-activity-highlight">
                             <h2 id="club-activities-heading" class="h5 mb-2">Key Activities</h2>
-                            <p class="text-ink club-detail-prose mb-0">{{ club.activities|linebreaksbr }}</p>
+                            <p class="text-ink club-detail-prose club-plain-source mb-0" data-club-plain-list>{{ club.activities }}</p>
                         </div>
                     </section>
                     {% endif %}
@@ -94,7 +107,7 @@
                     {% if club.aims %}
                     <section class="club-editorial-section" aria-labelledby="club-aims-heading">
                         <h2 id="club-aims-heading" class="h5 mb-3">Aims and Objectives</h2>
-                        <p class="text-muted club-detail-prose mb-0">{{ club.aims|linebreaksbr }}</p>
+                        <p class="text-muted club-detail-prose club-plain-source mb-0" data-club-plain-list>{{ club.aims }}</p>
                     </section>
                     {% endif %}
                 </div>
@@ -131,6 +144,16 @@
             </aside>
             {% endif %}
         </div>
+        {% else %}
+        <section class="surface-card empty-state mb-5" aria-label="Club profile notice">
+            <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                <i class="bi bi-info-circle"></i>
+            </span>
+            <h2 class="h6 mb-0">Profile information coming soon</h2>
+            <p class="text-muted small mb-0">
+                This club has not provided its full profile information yet.
+            </p>
+        </section>
         {% endif %}
 
         {# Programs Section (Lead Program + Compact Cards) #}

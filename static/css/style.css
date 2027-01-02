@@ -1351,6 +1351,37 @@ a:hover {
     line-height: 1.7;
 }
 
+.club-plain-source {
+    white-space: pre-line;
+}
+
+.club-formatted-list {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.club-plain-group-heading {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-ink);
+    margin: 0.35rem 0 0.15rem;
+}
+
+.club-plain-group-heading:first-child {
+    margin-top: 0;
+}
+
+.club-plain-items {
+    margin: 0;
+    padding-left: 1.25rem;
+    display: grid;
+    gap: 0.35rem;
+}
+
+.club-plain-items li {
+    line-height: 1.65;
+}
+
 .club-activity-highlight {
     background-color: var(--club-accent-soft);
     border: 1px solid var(--club-accent-border);
