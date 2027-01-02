@@ -27,6 +27,61 @@ const App = {
         this.initClubOfficers();
         this.initManagePrograms();
         this.initLibraryManagement();
+        this.initLibraryCatalogue();
+    },
+
+    /**
+     * Filter the member library catalogue by book title or author with live result count.
+     */
+    initLibraryCatalogue() {
+        const searchInput = document.querySelector('[data-catalogue-search]');
+        const clearButtons = document.querySelectorAll('[data-catalogue-clear]');
+        const items = Array.from(document.querySelectorAll('[data-catalogue-book-item]'));
+        const noResults = document.getElementById('catalogueNoResults');
+        const countEl = document.getElementById('catalogueResultCount');
+
+        if (!searchInput || !items.length) {
+            return;
+        }
+
+        const filterCatalogue = () => {
+            const query = searchInput.value.trim().toLowerCase();
+            const total = items.length;
+            let visibleCount = 0;
+
+            items.forEach((item) => {
+                const title = (item.getAttribute('data-book-title') || '').toLowerCase();
+                const author = (item.getAttribute('data-book-author') || '').toLowerCase();
+                const visible = !query || title.includes(query) || author.includes(query);
+
+                item.classList.toggle('d-none', !visible);
+                if (visible) {
+                    visibleCount += 1;
+                }
+            });
+
+            if (countEl) {
+                const noun = total === 1 ? 'book' : 'books';
+                countEl.textContent = visibleCount === total
+                    ? `Showing ${total} ${noun}`
+                    : `Showing ${visibleCount} of ${total} ${noun}`;
+            }
+
+            if (noResults) {
+                noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+            }
+        };
+
+        filterCatalogue();
+        searchInput.addEventListener('input', filterCatalogue);
+
+        clearButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                searchInput.value = '';
+                filterCatalogue();
+                searchInput.focus();
+            });
+        });
     },
 
     /**

@@ -1,0 +1,266 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Library Catalogue | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Member Library Catalogue (SRS v3.0, FR-32)
+  Route: /clubs/<club-slug>/library/
+
+  Confirmed SRS route context:
+  - club: selected club object (expects club.name, club.has_library)
+  - books: iterable of club book records (SRS fields: title, author, isbn [optional],
+           category, description [optional], language; plus copy availability:
+           available_copies / total_copies or is_available)
+  - query: optional initial search string
+
+  Required additional backend context (FR-32 gap — must be supplied by backend, scoped to request.user):
+  - member_loans: iterable of the authenticated member's OWN loans for this club only
+                  (each loan: book/copy [title, author], borrowed_at/loan_date, due_at/due_date,
+                   status ['open', 'returned', 'lost'], get_status_display, optional is_overdue)
+  - has_overdue_loans: optional boolean (True if any open loan is past due)
+  - club_detail_url / club.detail_url: optional URL back to the club's public details page
+  - active_page: 'clubs' or 'library'
+
+  Note: Overdue presentation is derived from an 'open' loan whose due date has passed;
+  'overdue' is NOT assumed as a backend loan status value.
+#}
+
+{# Section A: Library Header #}
+<div class="dashboard-page-header">
+    <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h1 class="page-title mb-0">Club Library</h1>
+            {% if club %}
+            <span class="app-status-badge app-status-brand">{% firstof club.name club %}</span>
+            {% endif %}
+        </div>
+        <p class="text-muted mb-0">
+            Browse available books in {% firstof club.name club 'this club' %} and track your personal loans and due dates.
+        </p>
+    </div>
+
+    {% firstof club_detail_url club.detail_url '' as back_club_url %}
+    {% if back_club_url and back_club_url != '#' %}
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="{{ back_club_url }}" class="btn-app-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Back to Club Details</span>
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+{% if club.has_library %}
+    {# Section B & C: Book Catalogue & Search #}
+    <section class="mb-5" aria-labelledby="catalogueHeading">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h2 class="h5 mb-0" id="catalogueHeading">Book Catalogue</h2>
+            <span
+                id="catalogueResultCount"
+                class="text-muted small fw-medium"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true">
+                Showing {{ books|length|default:0 }} {% if books|length == 1 %}book{% else %}books{% endif %}
+            </span>
+        </div>
+
+        <div class="surface-card p-3 mb-4" aria-label="Search library catalogue">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-sm-9 col-md-10">
+                    <div class="club-search-wrap">
+                        <label for="catalogueSearchInput" class="visually-hidden">Search books by title or author</label>
+                        <i class="bi bi-search club-search-icon" aria-hidden="true"></i>
+                        <input
+                            type="search"
+                            id="catalogueSearchInput"
+                            name="query"
+                            value="{{ query|default:'' }}"
+                            class="form-control app-form-control club-search-input"
+                            placeholder="Search books by title or author..."
+                            autocomplete="off"
+                            data-catalogue-search>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-3 col-md-2 d-grid">
+                    <button type="button" class="btn-app-secondary w-100" data-catalogue-clear>
+                        Clear search
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3 g-lg-4" id="catalogueBooksGrid">
+            {% for book in books %}
+            {% firstof book.title 'Untitled Book' as bk_title %}
+            {% firstof book.author 'Author not listed' as bk_author %}
+            <div
+                class="col-12 col-md-6"
+                data-catalogue-book-item
+                data-book-title="{{ bk_title|lower }}"
+                data-book-author="{{ bk_author|lower }}">
+                <article class="surface-card p-4 h-100 d-flex flex-column justify-content-between gap-3">
+                    <div>
+                        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+                            <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+                                {% if book.category %}
+                                <span class="app-status-badge app-status-brand">{{ book.category }}</span>
+                                {% endif %}
+                                {% if book.language %}
+                                <span class="app-status-badge app-status-info">{{ book.language }}</span>
+                                {% endif %}
+                            </div>
+
+                            {% if book.available_copies is not None %}
+                                {% if book.available_copies > 0 %}
+                                <span class="app-status-badge app-status-success flex-shrink-0">
+                                    <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Available ({{ book.available_copies }}{% if book.total_copies is not None %}/{{ book.total_copies }}{% endif %})
+                                </span>
+                                {% else %}
+                                <span class="app-status-badge app-status-warning flex-shrink-0">
+                                    <i class="bi bi-dash-circle me-1" aria-hidden="true"></i>Unavailable
+                                </span>
+                                {% endif %}
+                            {% elif book.is_available %}
+                            <span class="app-status-badge app-status-success flex-shrink-0">
+                                <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Available
+                            </span>
+                            {% else %}
+                            <span class="app-status-badge app-status-warning flex-shrink-0">
+                                <i class="bi bi-dash-circle me-1" aria-hidden="true"></i>Unavailable
+                            </span>
+                            {% endif %}
+                        </div>
+
+                        <h3 class="h6 mb-1">{{ bk_title }}</h3>
+                        <div class="text-muted small mb-2">By {{ bk_author }}</div>
+
+                        {% if book.description %}
+                        <p class="text-muted small mb-2">{{ book.description|truncatewords:28 }}</p>
+                        {% endif %}
+                    </div>
+
+                    {% if book.isbn %}
+                    <div class="pt-2 border-top text-muted small">
+                        <span class="fw-medium text-ink">ISBN:</span> {{ book.isbn }}
+                    </div>
+                    {% endif %}
+                </article>
+            </div>
+            {% empty %}
+            <div class="col-12">
+                <div class="surface-card empty-state">
+                    <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                        <i class="bi bi-book"></i>
+                    </span>
+                    <h3 class="h6 mb-0">No books in this club's library yet</h3>
+                    <p class="text-muted small mb-0">Books added to the club library will appear here.</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div id="catalogueNoResults" class="surface-card empty-state d-none mt-3" role="status" aria-live="polite">
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-search"></i>
+            </span>
+            <h3 class="h6 mb-0">No matching books found</h3>
+            <p class="text-muted small mb-2">Try a different title or author keyword, or clear your search.</p>
+            <button type="button" class="btn-app-secondary" data-catalogue-clear>Clear search</button>
+        </div>
+    </section>
+
+    {# Section D: My Loans (Authenticated Member's Own Loans Only) #}
+    <section aria-labelledby="myLoansHeading">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h2 class="h5 mb-0" id="myLoansHeading">My Loans</h2>
+            <span class="text-muted small fw-medium">
+                {{ member_loans|length|default:0 }} {% if member_loans|length == 1 %}loan{% else %}loans{% endif %}
+            </span>
+        </div>
+
+        {% if member_loans %}
+            {% if has_overdue_loans is False %}
+            <div class="alert alert-success small mb-3" role="status">
+                <i class="bi bi-check-circle me-1" aria-hidden="true"></i>
+                You currently have no overdue loans.
+            </div>
+            {% endif %}
+
+            {% now "Y-m-d" as current_date_str %}
+            <div class="surface-card overflow-hidden">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">Book Title</th>
+                                <th scope="col">Author</th>
+                                <th scope="col">Loan Date</th>
+                                <th scope="col">Due Date</th>
+                                <th scope="col">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for loan in member_loans %}
+                            {% firstof loan.book.title loan.copy.book.title loan.book 'Book' as ln_title %}
+                            {% firstof loan.book.author loan.copy.book.author '' as ln_author %}
+                            {% firstof loan.status '' as ln_status_key %}
+                            {% firstof loan.get_status_display loan.status 'Status unavailable' as ln_status_label %}
+                            {% firstof loan.due_at|date:"Y-m-d" loan.due_date|date:"Y-m-d" '' as ln_due_iso %}
+                            <tr>
+                                <td class="fw-semibold text-ink">{{ ln_title }}</td>
+                                <td class="text-muted">{% if ln_author %}{{ ln_author }}{% else %}&mdash;{% endif %}</td>
+                                <td class="text-muted">
+                                    {% if loan.borrowed_at %}{% if loan.borrowed_at|date:"M j, Y" %}{{ loan.borrowed_at|date:"M j, Y" }}{% else %}{{ loan.borrowed_at }}{% endif %}{% elif loan.loan_date %}{% if loan.loan_date|date:"M j, Y" %}{{ loan.loan_date|date:"M j, Y" }}{% else %}{{ loan.loan_date }}{% endif %}{% else %}&mdash;{% endif %}
+                                </td>
+                                <td class="text-muted">
+                                    {% if loan.due_at %}{% if loan.due_at|date:"M j, Y" %}{{ loan.due_at|date:"M j, Y" }}{% else %}{{ loan.due_at }}{% endif %}{% elif loan.due_date %}{% if loan.due_date|date:"M j, Y" %}{{ loan.due_date|date:"M j, Y" }}{% else %}{{ loan.due_date }}{% endif %}{% else %}&mdash;{% endif %}
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <span class="app-status-badge {% if ln_status_key|lower == 'returned' %}app-status-success{% elif ln_status_key|lower == 'lost' %}app-status-danger{% elif ln_status_key|lower == 'open' %}app-status-info{% else %}bg-light text-muted border{% endif %}">
+                                            {{ ln_status_label }}
+                                        </span>
+                                        {% if ln_status_key|lower == 'open' %}
+                                            {% if loan.is_overdue or ln_due_iso and ln_due_iso < current_date_str %}
+                                            <span class="app-status-badge app-status-danger">
+                                                <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Overdue
+                                            </span>
+                                            {% endif %}
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% else %}
+            <div class="surface-card empty-state">
+                <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                    <i class="bi bi-journal-text"></i>
+                </span>
+                <h3 class="h6 mb-0">You have no library loans</h3>
+                <p class="text-muted small mb-0">Your borrowed books, due dates, and return status for this club will appear here.</p>
+            </div>
+        {% endif %}
+    </section>
+
+{% else %}
+    {# Empty State: Club has no library enabled #}
+    <div class="surface-card empty-state">
+        <span class="app-icon-tile app-tile-amber" aria-hidden="true">
+            <i class="bi bi-book"></i>
+        </span>
+        <h2 class="h6 mb-0">Library not enabled for this club</h2>
+        <p class="text-muted small mb-2">
+            {% firstof club.name club 'This club' %} does not currently maintain a lending library.
+        </p>
+        {% if back_club_url and back_club_url != '#' %}
+        <a href="{{ back_club_url }}" class="btn-app-secondary">Return to Club Details</a>
+        {% endif %}
+    </div>
+{% endif %}
+{% endblock %}
