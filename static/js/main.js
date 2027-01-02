@@ -34,6 +34,100 @@ const App = {
         this.initNotifications();
         this.initRegistrationVerifications();
         this.initUserManagement();
+        this.initAuditLog();
+    },
+
+    /**
+     * Filter loaded System Admin audit log records by actor/action/target,
+     * canonical action type, and date range with live result count.
+     */
+    initAuditLog() {
+        const searchInput = document.querySelector('[data-audit-search]');
+        const actionSelect = document.querySelector('[data-audit-action]');
+        const dateFromInput = document.querySelector('[data-audit-date-from]');
+        const dateToInput = document.querySelector('[data-audit-date-to]');
+        const clearButtons = document.querySelectorAll('[data-audit-clear]');
+        const items = Array.from(document.querySelectorAll('[data-audit-item]'));
+        const noResults = document.getElementById('auditNoResults');
+        const countEl = document.getElementById('auditResultCount');
+
+        if ((!searchInput && !actionSelect && !dateFromInput && !dateToInput) || !items.length) {
+            return;
+        }
+
+        const filterAudit = () => {
+            const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+            const action = actionSelect ? actionSelect.value.toLowerCase() : 'all';
+            const dateFrom = dateFromInput ? dateFromInput.value : '';
+            const dateTo = dateToInput ? dateToInput.value : '';
+            const total = items.length;
+            let visibleCount = 0;
+
+            items.forEach((item) => {
+                const actor = (item.getAttribute('data-audit-actor') || '').toLowerCase();
+                const actionKey = (item.getAttribute('data-audit-action-key') || '').toLowerCase();
+                const target = (item.getAttribute('data-audit-target') || '').toLowerCase();
+                const rowDate = item.getAttribute('data-audit-date') || '';
+
+                const matchesQuery = !query || actor.includes(query) || actionKey.includes(query) || target.includes(query);
+                const matchesAction = action === 'all' || actionKey === action;
+                const matchesFrom = !dateFrom || (rowDate && rowDate >= dateFrom);
+                const matchesTo = !dateTo || (rowDate && rowDate <= dateTo);
+                const visible = matchesQuery && matchesAction && matchesFrom && matchesTo;
+
+                item.classList.toggle('d-none', !visible);
+                if (visible) {
+                    visibleCount += 1;
+                }
+            });
+
+            if (countEl) {
+                const noun = total === 1 ? 'record' : 'records';
+                countEl.textContent = visibleCount === total
+                    ? `Showing ${total} ${noun}`
+                    : `Showing ${visibleCount} of ${total} loaded ${noun}`;
+            }
+
+            if (noResults) {
+                noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+            }
+        };
+
+        filterAudit();
+
+        if (searchInput) {
+            searchInput.addEventListener('input', filterAudit);
+        }
+        if (actionSelect) {
+            actionSelect.addEventListener('change', filterAudit);
+        }
+        if (dateFromInput) {
+            dateFromInput.addEventListener('change', filterAudit);
+        }
+        if (dateToInput) {
+            dateToInput.addEventListener('change', filterAudit);
+        }
+
+        clearButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (searchInput) {
+                    searchInput.value = '';
+                }
+                if (actionSelect) {
+                    actionSelect.value = 'all';
+                }
+                if (dateFromInput) {
+                    dateFromInput.value = '';
+                }
+                if (dateToInput) {
+                    dateToInput.value = '';
+                }
+                filterAudit();
+                if (searchInput) {
+                    searchInput.focus();
+                }
+            });
+        });
     },
 
     /**
