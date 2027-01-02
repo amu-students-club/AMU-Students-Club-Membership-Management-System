@@ -30,6 +30,201 @@ const App = {
         this.initLibraryCatalogue();
         this.initClubGallery();
         this.initClubReports();
+        this.initExecutiveDashboard();
+    },
+
+    /**
+     * Filter executive reports, validate return comments, prevent duplicate decisions,
+     * and handle the Accept Report confirmation modal with same-origin URL validation.
+     */
+    initExecutiveDashboard() {
+        const searchInput = document.querySelector('[data-exec-reports-search]');
+        const statusSelect = document.querySelector('[data-exec-reports-status]');
+        const clearButtons = document.querySelectorAll('[data-exec-reports-clear]');
+        const items = Array.from(document.querySelectorAll('[data-exec-report-item]'));
+        const noResults = document.getElementById('execReportsNoResults');
+        const countEl = document.getElementById('execReportsResultCount');
+
+        if ((searchInput || statusSelect) && items.length) {
+            const filterReports = () => {
+                const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                const status = statusSelect ? statusSelect.value.toLowerCase() : 'all';
+                const total = items.length;
+                let visibleCount = 0;
+
+                items.forEach((item) => {
+                    const title = (item.getAttribute('data-report-title') || '').toLowerCase();
+                    const club = (item.getAttribute('data-report-club') || '').toLowerCase();
+                    const itemStatus = (item.getAttribute('data-report-status') || '').toLowerCase();
+
+                    const matchesQuery = !query || title.includes(query) || club.includes(query);
+                    const matchesStatus = status === 'all' || itemStatus === status;
+                    const visible = matchesQuery && matchesStatus;
+
+                    item.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+                });
+
+                if (countEl) {
+                    const noun = total === 1 ? 'report' : 'reports';
+                    countEl.textContent = visibleCount === total
+                        ? `Showing ${total} ${noun}`
+                        : `Showing ${visibleCount} of ${total} ${noun}`;
+                }
+
+                if (noResults) {
+                    noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+                }
+            };
+
+            filterReports();
+
+            if (searchInput) {
+                searchInput.addEventListener('input', filterReports);
+            }
+            if (statusSelect) {
+                statusSelect.addEventListener('change', filterReports);
+            }
+
+            clearButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (searchInput) {
+                        searchInput.value = '';
+                    }
+                    if (statusSelect) {
+                        statusSelect.value = 'all';
+                    }
+                    filterReports();
+                    if (searchInput) {
+                        searchInput.focus();
+                    }
+                });
+            });
+        }
+
+        const returnForm = document.querySelector('[data-exec-return-form]');
+        if (returnForm) {
+            const commentsInput = document.getElementById('id_exec_reviewer_comments');
+            const clientError = document.getElementById('id_exec_reviewer_comments_client_error');
+            const decisionBtns = Array.from(returnForm.querySelectorAll('[data-exec-decision-btn]'));
+            let isSubmitting = false;
+
+            const clearCommentError = () => {
+                if (commentsInput) {
+                    commentsInput.classList.remove('is-invalid');
+                    commentsInput.removeAttribute('aria-invalid');
+                }
+                if (clientError) {
+                    clientError.textContent = '';
+                    clientError.classList.remove('d-block');
+                    clientError.classList.add('d-none');
+                }
+            };
+
+            if (commentsInput) {
+                commentsInput.addEventListener('input', () => {
+                    if (commentsInput.value.trim()) {
+                        clearCommentError();
+                    }
+                });
+            }
+
+            returnForm.addEventListener('submit', (event) => {
+                if (isSubmitting) {
+                    event.preventDefault();
+                    return;
+                }
+                if (commentsInput && !commentsInput.value.trim()) {
+                    event.preventDefault();
+                    commentsInput.classList.add('is-invalid');
+                    commentsInput.setAttribute('aria-invalid', 'true');
+                    if (clientError) {
+                        clientError.textContent = 'Please provide reviewer comments explaining the required corrections.';
+                        clientError.classList.remove('d-none');
+                        clientError.classList.add('d-block');
+                    }
+                    commentsInput.focus();
+                    return;
+                }
+                isSubmitting = true;
+                returnForm.setAttribute('aria-busy', 'true');
+                window.setTimeout(() => {
+                    decisionBtns.forEach((btn) => {
+                        btn.disabled = true;
+                    });
+                }, 0);
+            });
+        }
+
+        const acceptModal = document.getElementById('execAcceptReportModal');
+        const acceptForm = document.getElementById('execAcceptReportForm');
+        const acceptTitleEl = document.getElementById('execAcceptReportTitle');
+        const acceptSubmitBtn = document.getElementById('execAcceptReportSubmit');
+        const acceptButtons = document.querySelectorAll('[data-exec-accept-btn]');
+        const defaultTitle = 'this report';
+
+        const isValidSameOriginUrl = (rawUrl) => {
+            if (!rawUrl) {
+                return false;
+            }
+            const trimmed = rawUrl.trim();
+            if (!trimmed || trimmed === '#' || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+                return false;
+            }
+            try {
+                const parsed = new URL(trimmed, window.location.href);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                    return false;
+                }
+                return parsed.origin === window.location.origin;
+            } catch (err) {
+                return false;
+            }
+        };
+
+        const resetAcceptModal = () => {
+            if (acceptForm) {
+                acceptForm.setAttribute('action', '');
+            }
+            if (acceptSubmitBtn) {
+                acceptSubmitBtn.disabled = true;
+            }
+            if (acceptTitleEl) {
+                acceptTitleEl.textContent = defaultTitle;
+            }
+        };
+
+        if (acceptModal && acceptForm && acceptSubmitBtn) {
+            resetAcceptModal();
+
+            acceptButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const url = btn.getAttribute('data-accept-url') || '';
+                    const title = (btn.getAttribute('data-report-title') || '').trim() || defaultTitle;
+
+                    if (isValidSameOriginUrl(url)) {
+                        acceptForm.setAttribute('action', url.trim());
+                        acceptSubmitBtn.disabled = false;
+                        if (acceptTitleEl) {
+                            acceptTitleEl.textContent = title;
+                        }
+                    } else {
+                        resetAcceptModal();
+                    }
+                });
+            });
+
+            acceptForm.addEventListener('submit', (event) => {
+                const actionUrl = acceptForm.getAttribute('action') || '';
+                if (acceptSubmitBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
+                    event.preventDefault();
+                }
+            });
+
+            acceptModal.addEventListener('hidden.bs.modal', resetAcceptModal);
+        }
     },
 
     /**

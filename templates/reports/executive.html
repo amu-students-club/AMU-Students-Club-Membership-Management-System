@@ -1,0 +1,531 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Executive Dashboard | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Executive Dashboard and Report Review (SRS v3.0, FR-25, FR-24)
+  Route: /executive/
+
+  Proposed / Potential Django context contract (subject to backend confirmation):
+  - executive_statistics: dict/object with active_clubs_count, total_members_count,
+                          events_this_month_count, pending_reports_count
+  - active_clubs / club_membership_summary: iterable of club records with:
+      name, category, active_members_count / members_count, is_active, detail_url, manage_url
+  - events_this_month: iterable of event records with title/name, club, date, location, detail_url
+  - pending_reports: iterable of report records with:
+      title, club, reporting_period, submitted_at, status ('submitted', 'accepted', 'returned'),
+      get_status_display, review_url
+  - report: optional selected report object for executive review with:
+      title, club, reporting_period, activities_held, attendance, achievements, challenges,
+      financial_information, future_plans, submitted_at, status, get_status_display, reviewer_comments
+  - review_form: optional Django Form for return comments / validation errors
+  - accept_report_url, return_report_url: optional POST endpoints for executive decisions
+  - manage_clubs_url, dashboard_url: optional navigation URLs
+  - active_page: 'executive'
+
+  Security & workflow note:
+  - Backend must enforce Executive permissions, report access rules, valid state transitions
+    (only 'submitted' reports may be accepted/returned), required reviewer comments, and
+    protection against duplicate or conflicting decisions.
+#}
+
+{# Section A: Header #}
+<div class="dashboard-page-header">
+    <div>
+        <h1 class="page-title mb-1">Executive Dashboard</h1>
+        <p class="text-muted mb-0">
+            University-wide overview of active student clubs, monthly events, and submitted club reports awaiting review.
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        {% if manage_clubs_url and manage_clubs_url != '#' %}
+        <a href="{{ manage_clubs_url }}" class="btn-app-secondary">
+            <i class="bi bi-compass" aria-hidden="true"></i>
+            <span>Club Oversight</span>
+        </a>
+        {% endif %}
+        {% if dashboard_url and dashboard_url != '#' %}
+        <a href="{{ dashboard_url }}" class="btn-app-secondary">
+            <i class="bi bi-grid" aria-hidden="true"></i>
+            <span>Dashboard</span>
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} mb-4" role="alert">
+        {{ message }}
+    </div>
+    {% endfor %}
+{% endif %}
+
+{# Section B: Summary Statistics #}
+<section class="row g-3 g-lg-4 mb-4" aria-label="Executive summary statistics">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                <i class="bi bi-compass"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Total Active Clubs</div>
+                <div class="stat-card-value">{% if executive_statistics.active_clubs_count is not None %}{{ executive_statistics.active_clubs_count }}{% else %}{{ active_clubs|length|default:0 }}{% endif %}</div>
+                <div class="text-muted small">Active on campus</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-people"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Total Members</div>
+                <div class="stat-card-value">{% if executive_statistics.total_members_count is not None %}{{ executive_statistics.total_members_count }}{% else %}&mdash;{% endif %}</div>
+                <div class="text-muted small">Across active clubs</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                <i class="bi bi-calendar-event"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Events This Month</div>
+                <div class="stat-card-value">{% if executive_statistics.events_this_month_count is not None %}{{ executive_statistics.events_this_month_count }}{% else %}{{ events_this_month|length|default:0 }}{% endif %}</div>
+                <div class="text-muted small">Scheduled this month</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-amber" aria-hidden="true">
+                <i class="bi bi-file-earmark-check"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Reports Awaiting Review</div>
+                <div class="stat-card-value">{% if executive_statistics.pending_reports_count is not None %}{{ executive_statistics.pending_reports_count }}{% else %}{{ pending_reports|length|default:0 }}{% endif %}</div>
+                <div class="text-muted small">Submitted reports</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Section C & D: Club Overview + Events This Month #}
+<div class="row g-4 mb-5">
+    <section class="col-12 col-xl-7" aria-labelledby="execClubOverviewHeading">
+        <div class="surface-card p-4 h-100">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <h2 class="h5 mb-0" id="execClubOverviewHeading">Active Clubs &amp; Membership</h2>
+                {% firstof active_clubs club_membership_summary as overview_clubs %}
+                <span class="text-muted small fw-medium">{{ overview_clubs|length|default:0 }} clubs</span>
+            </div>
+
+            {% if overview_clubs %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col">Club</th>
+                            <th scope="col">Category</th>
+                            <th scope="col">Members</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Link</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for club_item in overview_clubs %}
+                        <tr>
+                            <td class="fw-semibold text-ink">{% firstof club_item.name club_item 'Club' %}</td>
+                            <td class="text-muted">{% firstof club_item.category '&mdash;' %}</td>
+                            <td class="text-muted">
+                                {% if club_item.active_members_count is not None %}{{ club_item.active_members_count }}{% elif club_item.members_count is not None %}{{ club_item.members_count }}{% else %}&mdash;{% endif %}
+                            </td>
+                            <td>
+                                {% if club_item.is_active is False %}
+                                <span class="app-status-badge app-status-warning">
+                                    <i class="bi bi-pause-circle me-1" aria-hidden="true"></i>Inactive
+                                </span>
+                                {% else %}
+                                <span class="app-status-badge app-status-success">
+                                    <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Active
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% firstof club_item.manage_url club_item.detail_url '' as club_link %}
+                                {% if club_link and club_link != '#' %}
+                                <a href="{{ club_link }}" class="app-link-inline">Open</a>
+                                {% else %}
+                                <span class="text-muted small">&mdash;</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state py-4">
+                <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                    <i class="bi bi-compass"></i>
+                </span>
+                <h3 class="h6 mb-0">No active club data available</h3>
+                <p class="text-muted small mb-0">Active clubs and membership counts will appear here.</p>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="col-12 col-xl-5" aria-labelledby="execEventsHeading">
+        <div class="surface-card p-4 h-100">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <h2 class="h5 mb-0" id="execEventsHeading">Events This Month</h2>
+                <span class="text-muted small fw-medium">{{ events_this_month|length|default:0 }} events</span>
+            </div>
+
+            {% if events_this_month %}
+            <div class="d-grid gap-3">
+                {% for ev in events_this_month %}
+                <div class="p-3 rounded-3 border bg-light-subtle d-flex flex-wrap align-items-start justify-content-between gap-2">
+                    <div class="min-w-0">
+                        <div class="fw-semibold text-ink">{% firstof ev.title ev.name 'Event' %}</div>
+                        {% if ev.club %}
+                        <div class="text-muted small">{% firstof ev.club.name ev.club %}</div>
+                        {% endif %}
+                        <div class="text-muted small mt-1">
+                            {% if ev.date %}
+                            <span class="me-2"><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{% if ev.date|date:"M j, Y" %}{{ ev.date|date:"M j, Y" }}{% else %}{{ ev.date }}{% endif %}</span>
+                            {% endif %}
+                            {% if ev.location %}
+                            <span><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ ev.location }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% if ev.detail_url and ev.detail_url != '#' %}
+                    <a href="{{ ev.detail_url }}" class="app-link-inline flex-shrink-0">Details</a>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state py-4">
+                <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                    <i class="bi bi-calendar3"></i>
+                </span>
+                <h3 class="h6 mb-0">No events scheduled this month</h3>
+                <p class="text-muted small mb-0">Upcoming club events for the current month will appear here.</p>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+</div>
+
+{# Section E: Reports Awaiting Review (with Search & Canonical Status Filtering) #}
+<section class="mb-5" aria-labelledby="execReportsHeading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="h5 mb-0" id="execReportsHeading">Reports Awaiting Review</h2>
+        <span
+            id="execReportsResultCount"
+            class="text-muted small fw-medium"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true">
+            Showing {{ pending_reports|length|default:0 }} {% if pending_reports|length == 1 %}report{% else %}reports{% endif %}
+        </span>
+    </div>
+
+    <div class="surface-card p-3 mb-4" aria-label="Search and filter submitted reports">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-6">
+                <div class="club-search-wrap">
+                    <label for="execReportsSearch" class="visually-hidden">Search reports by title or club name</label>
+                    <i class="bi bi-search club-search-icon" aria-hidden="true"></i>
+                    <input
+                        type="search"
+                        id="execReportsSearch"
+                        class="form-control app-form-control club-search-input"
+                        placeholder="Search by report title or club name..."
+                        autocomplete="off"
+                        data-exec-reports-search>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-4">
+                <label for="execReportsStatus" class="visually-hidden">Filter reports by status</label>
+                <select id="execReportsStatus" class="form-select app-form-control" data-exec-reports-status>
+                    <option value="all">All statuses</option>
+                    <option value="submitted">Submitted (Awaiting review)</option>
+                    <option value="accepted">Accepted (Approved)</option>
+                    <option value="returned">Returned (Requires corrections)</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-2 d-grid">
+                <button type="button" class="btn-app-secondary w-100" data-exec-reports-clear>
+                    Clear filters
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-grid gap-3" id="execReportsList">
+        {% for rep in pending_reports %}
+        {% firstof rep.title 'Club Report' as r_title %}
+        {% firstof rep.club.name rep.club 'Club' as r_club %}
+        {% firstof rep.status '' as r_status_key %}
+        <article
+            class="surface-card manage-announcement-card {% if r_status_key|lower == 'accepted' %}manage-announcement-published{% else %}manage-announcement-unknown{% endif %}"
+            data-exec-report-item
+            data-report-title="{{ r_title|lower }}"
+            data-report-club="{{ r_club|lower }}"
+            data-report-status="{{ r_status_key|lower }}">
+            <div class="manage-announcement-meta">
+                <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+                    <span class="small fw-semibold text-ink text-truncate">
+                        <i class="bi bi-compass me-1" aria-hidden="true"></i>{{ r_club }}
+                    </span>
+                    {% if rep.reporting_period %}
+                    <span class="app-status-badge app-status-brand">{{ rep.reporting_period }}</span>
+                    {% endif %}
+
+                    {% if r_status_key|lower == 'submitted' %}
+                    <span class="app-status-badge app-status-info">
+                        <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Submitted: Awaiting review
+                    </span>
+                    {% elif r_status_key|lower == 'accepted' %}
+                    <span class="app-status-badge app-status-success">
+                        <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Accepted: Approved
+                    </span>
+                    {% elif r_status_key|lower == 'returned' %}
+                    <span class="app-status-badge app-status-danger">
+                        <i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>Returned: Requires corrections
+                    </span>
+                    {% else %}
+                    <span class="app-status-badge bg-light text-muted border">Status unavailable</span>
+                    {% endif %}
+                </div>
+
+                {% if rep.submitted_at %}
+                <span class="text-muted small flex-shrink-0">
+                    <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Submitted {% if rep.submitted_at|date:"M j, Y" %}{{ rep.submitted_at|date:"M j, Y" }}{% else %}{{ rep.submitted_at }}{% endif %}
+                </span>
+                {% endif %}
+            </div>
+
+            <h3 class="manage-announcement-title">{{ r_title }}</h3>
+
+            {% if rep.review_url and rep.review_url != '#' %}
+            <div class="manage-announcement-actions">
+                <a href="{{ rep.review_url }}" class="manage-announcement-action-btn">
+                    <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                    <span>Review Report</span>
+                </a>
+            </div>
+            {% endif %}
+        </article>
+        {% empty %}
+        <div class="surface-card empty-state">
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-file-earmark-check"></i>
+            </span>
+            <h3 class="h6 mb-0">No reports awaiting review</h3>
+            <p class="text-muted small mb-0">Submitted club reports will appear here for executive review.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div id="execReportsNoResults" class="surface-card empty-state d-none mt-3" role="status" aria-live="polite">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-search"></i>
+        </span>
+        <h3 class="h6 mb-0">No matching reports found</h3>
+        <p class="text-muted small mb-2">Try a different report title, club name, or status filter.</p>
+        <button type="button" class="btn-app-secondary" data-exec-reports-clear>Clear filters</button>
+    </div>
+</section>
+
+{# Report Review & Executive Decisions Interface (rendered when a report is selected) #}
+{% if report %}
+{% firstof report.status '' as sel_status_key %}
+<section class="surface-card p-4" id="execReportReviewSection" aria-labelledby="execReportReviewHeading">
+    <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 pb-3 mb-4 border-bottom">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span class="app-status-badge app-status-brand">{% firstof report.club.name report.club 'Club' %}</span>
+                {% if report.reporting_period %}
+                <span class="app-status-badge app-status-info">{{ report.reporting_period }}</span>
+                {% endif %}
+                {% if sel_status_key|lower == 'submitted' %}
+                <span class="app-status-badge app-status-info">
+                    <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Submitted: Awaiting review
+                </span>
+                {% elif sel_status_key|lower == 'accepted' %}
+                <span class="app-status-badge app-status-success">
+                    <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Accepted: Approved
+                </span>
+                {% elif sel_status_key|lower == 'returned' %}
+                <span class="app-status-badge app-status-danger">
+                    <i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>Returned: Requires corrections
+                </span>
+                {% endif %}
+            </div>
+            <h2 class="h4 mb-1" id="execReportReviewHeading">{% firstof report.title 'Selected Club Report' %}</h2>
+            {% if report.submitted_at %}
+            <div class="text-muted small">
+                Submitted on {% if report.submitted_at|date:"M j, Y" %}{{ report.submitted_at|date:"M j, Y" }}{% else %}{{ report.submitted_at }}{% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <h3 class="h6 mb-1">Activities Held</h3>
+            <p class="text-muted club-detail-prose mb-0">{% firstof report.activities_held 'Not provided.' %}</p>
+        </div>
+        <div class="col-12 col-md-6">
+            <h3 class="h6 mb-1">Attendance</h3>
+            <p class="text-muted club-detail-prose mb-0">{% firstof report.attendance 'Not provided.' %}</p>
+        </div>
+        <div class="col-12 col-md-6">
+            <h3 class="h6 mb-1">Achievements</h3>
+            <p class="text-muted club-detail-prose mb-0">{% firstof report.achievements 'Not provided.' %}</p>
+        </div>
+        <div class="col-12 col-md-6">
+            <h3 class="h6 mb-1">Challenges</h3>
+            <p class="text-muted club-detail-prose mb-0">{% firstof report.challenges 'Not provided.' %}</p>
+        </div>
+        <div class="col-12 col-md-6">
+            <h3 class="h6 mb-1">Financial Information</h3>
+            <p class="text-muted club-detail-prose mb-0">{% firstof report.financial_information 'Not applicable / not provided.' %}</p>
+        </div>
+        <div class="col-12">
+            <h3 class="h6 mb-1">Future Plans</h3>
+            <p class="text-muted club-detail-prose mb-0">{% firstof report.future_plans 'Not provided.' %}</p>
+        </div>
+        {% if report.reviewer_comments %}
+        <div class="col-12">
+            <div class="membership-reason-box">
+                <h3 class="h6 mb-1">Existing Reviewer Comments</h3>
+                <p class="text-muted small mb-0">{{ report.reviewer_comments }}</p>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if sel_status_key|lower == 'submitted' %}
+        {% if accept_report_url and accept_report_url != '#' or return_report_url and return_report_url != '#' %}
+        <div class="pt-3 border-top">
+            <h3 class="h6 mb-3">Executive Decision</h3>
+
+            {% if review_form.non_field_errors %}
+            <div class="alert alert-danger mb-3" role="alert">
+                {% for error in review_form.non_field_errors %}
+                <div>{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if return_report_url and return_report_url != '#' %}
+            <form method="post" action="{{ return_report_url }}" class="mb-3" data-exec-return-form>
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label for="id_exec_reviewer_comments" class="form-label fw-medium">
+                        Reviewer Comments <span class="text-danger" aria-hidden="true">*</span>
+                    </label>
+                    <textarea
+                        id="id_exec_reviewer_comments"
+                        name="reviewer_comments"
+                        rows="3"
+                        class="form-control app-form-control {% if review_form.reviewer_comments.errors %}is-invalid{% endif %}"
+                        placeholder="Required when returning a report for corrections..."
+                        aria-describedby="id_exec_reviewer_comments_help id_exec_reviewer_comments_client_error{% if review_form.reviewer_comments.errors %} id_exec_reviewer_comments_error{% endif %}"
+                        required>{{ review_form.reviewer_comments.value|default:'' }}</textarea>
+                    <div id="id_exec_reviewer_comments_help" class="form-text">
+                        Explain what corrections or additional details are required before resubmission.
+                    </div>
+                    <div id="id_exec_reviewer_comments_client_error" class="invalid-feedback d-none" role="alert"></div>
+                    {% if review_form.reviewer_comments.errors %}
+                    <div id="id_exec_reviewer_comments_error" class="invalid-feedback d-block">
+                        {% for error in review_form.reviewer_comments.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+                    <button type="submit" class="btn btn-outline-danger" data-exec-decision-btn>
+                        <i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>
+                        <span>Return for Corrections</span>
+                    </button>
+
+                    {% if accept_report_url and accept_report_url != '#' %}
+                    <button
+                        type="button"
+                        class="btn-app-primary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#execAcceptReportModal"
+                        data-exec-accept-btn
+                        data-accept-url="{{ accept_report_url }}"
+                        data-report-title="{% firstof report.title 'this report' %}">
+                        <i class="bi bi-check-lg" aria-hidden="true"></i>
+                        <span>Accept Report</span>
+                    </button>
+                    {% endif %}
+                </div>
+            </form>
+            {% elif accept_report_url and accept_report_url != '#' %}
+            <div class="d-flex justify-content-end">
+                <button
+                    type="button"
+                    class="btn-app-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#execAcceptReportModal"
+                    data-exec-accept-btn
+                    data-accept-url="{{ accept_report_url }}"
+                    data-report-title="{% firstof report.title 'this report' %}">
+                    <i class="bi bi-check-lg" aria-hidden="true"></i>
+                    <span>Accept Report</span>
+                </button>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    {% endif %}
+</section>
+{% endif %}
+
+{# Accept Report Confirmation Modal #}
+<div class="modal fade" id="execAcceptReportModal" tabindex="-1" aria-labelledby="execAcceptReportModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="" id="execAcceptReportForm">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="execAcceptReportModalLabel">Accept Club Report</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">
+                        Are you sure you want to accept <strong id="execAcceptReportTitle">this report</strong>?
+                    </p>
+                    <p class="text-muted small mb-0">
+                        Accepting marks this report as approved and closes it for further edits.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-app-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn-app-primary" id="execAcceptReportSubmit" disabled>Confirm Accept</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
