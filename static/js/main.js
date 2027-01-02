@@ -32,6 +32,93 @@ const App = {
         this.initClubReports();
         this.initExecutiveDashboard();
         this.initNotifications();
+        this.initRegistrationVerifications();
+    },
+
+    /**
+     * Validate rejection reasons, confirm verification decisions, and prevent duplicate submissions
+     * on the System Admin Registration Verification Queue.
+     */
+    initRegistrationVerifications() {
+        const approveForms = document.querySelectorAll('[data-verification-approve-form]');
+        const rejectForms = document.querySelectorAll('[data-verification-reject-form]');
+
+        if (!approveForms.length && !rejectForms.length) {
+            return;
+        }
+
+        const lockFormSubmission = (form) => {
+            form.setAttribute('aria-busy', 'true');
+            const btns = form.querySelectorAll('[data-verification-submit-btn]');
+            window.setTimeout(() => {
+                btns.forEach((btn) => {
+                    btn.disabled = true;
+                });
+            }, 0);
+        };
+
+        approveForms.forEach((form) => {
+            let isSubmitting = false;
+            form.addEventListener('submit', (event) => {
+                if (isSubmitting) {
+                    event.preventDefault();
+                    return;
+                }
+                const studentName = form.getAttribute('data-student-name') || 'this student';
+                if (!window.confirm(`Approve registration for ${studentName}?`)) {
+                    event.preventDefault();
+                    return;
+                }
+                isSubmitting = true;
+                lockFormSubmission(form);
+            });
+        });
+
+        rejectForms.forEach((form) => {
+            let isSubmitting = false;
+            const textarea = form.querySelector('textarea[name="rejection_reason"]');
+            const clientError = textarea
+                ? form.querySelector('[id^="id_rejection_reason_client_error_"]')
+                : null;
+
+            if (textarea && clientError) {
+                textarea.addEventListener('input', () => {
+                    if (textarea.value.trim()) {
+                        textarea.classList.remove('is-invalid');
+                        textarea.removeAttribute('aria-invalid');
+                        clientError.textContent = '';
+                        clientError.classList.remove('d-block');
+                        clientError.classList.add('d-none');
+                    }
+                });
+            }
+
+            form.addEventListener('submit', (event) => {
+                if (isSubmitting) {
+                    event.preventDefault();
+                    return;
+                }
+                if (textarea && !textarea.value.trim()) {
+                    event.preventDefault();
+                    textarea.classList.add('is-invalid');
+                    textarea.setAttribute('aria-invalid', 'true');
+                    if (clientError) {
+                        clientError.textContent = 'Please provide a rejection reason before rejecting.';
+                        clientError.classList.remove('d-none');
+                        clientError.classList.add('d-block');
+                    }
+                    textarea.focus();
+                    return;
+                }
+                const studentName = form.getAttribute('data-student-name') || 'this student';
+                if (!window.confirm(`Reject registration for ${studentName}?`)) {
+                    event.preventDefault();
+                    return;
+                }
+                isSubmitting = true;
+                lockFormSubmission(form);
+            });
+        });
     },
 
     /**
