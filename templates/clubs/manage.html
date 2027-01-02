@@ -50,6 +50,14 @@
     </div>
 </div>
 
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{% if message.level_tag == 'error' or message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} mb-4" role="alert">
+        {{ message }}
+    </div>
+    {% endfor %}
+{% endif %}
+
 {# Summary Cards #}
 <section class="row g-3 g-lg-4 mb-4" aria-label="Club oversight summary">
     <div class="col-12 col-sm-6 col-lg-4">

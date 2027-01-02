@@ -71,12 +71,14 @@
     {% csrf_token %}
 
     {# Section 1: Basic Information #}
+    {% if 'name' in form.fields or 'category' in form.fields or 'short_description' in form.fields %}
     <section class="surface-card p-4 mb-4" aria-labelledby="clubBasicInfoHeading">
         <h2 class="h5 mb-1" id="clubBasicInfoHeading">Basic Information</h2>
         <p class="text-muted small mb-4">Core club identity displayed in the university directory and oversight queue.</p>
 
         <div class="row g-3">
-            <div class="col-12 col-md-7">
+            {% if 'name' in form.fields %}
+            <div class="col-12 {% if 'category' in form.fields %}col-md-7{% endif %}">
                 <label for="id_name" class="form-label fw-medium">
                     Club Name <span class="text-danger" aria-hidden="true">*</span>
                 </label>
@@ -95,8 +97,10 @@
                 </div>
                 {% endif %}
             </div>
+            {% endif %}
 
-            <div class="col-12 col-md-5">
+            {% if 'category' in form.fields %}
+            <div class="col-12 {% if 'name' in form.fields %}col-md-5{% endif %}">
                 <label for="id_category" class="form-label fw-medium">
                     Category <span class="text-danger" aria-hidden="true">*</span>
                 </label>
@@ -119,7 +123,9 @@
                 </div>
                 {% endif %}
             </div>
+            {% endif %}
 
+            {% if 'short_description' in form.fields %}
             <div class="col-12">
                 <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
                     <label for="id_short_description" class="form-label fw-medium mb-0">
@@ -145,15 +151,19 @@
                 </div>
                 {% endif %}
             </div>
+            {% endif %}
         </div>
     </section>
+    {% endif %}
 
     {# Section 2: Club Profile #}
+    {% if 'about' in form.fields or 'vision' in form.fields or 'mission' in form.fields or 'aims' in form.fields or 'activities' in form.fields or 'audience' in form.fields or 'benefits' in form.fields %}
     <section class="surface-card p-4 mb-4" aria-labelledby="clubProfileDetailsHeading">
         <h2 class="h5 mb-1" id="clubProfileDetailsHeading">Club Profile</h2>
         <p class="text-muted small mb-4">Detailed information displayed on the public Club Details page.</p>
 
         <div class="row g-3">
+            {% if 'about' in form.fields %}
             <div class="col-12">
                 <label for="id_about" class="form-label fw-medium">About</label>
                 <textarea
@@ -169,8 +179,10 @@
                 </div>
                 {% endif %}
             </div>
+            {% endif %}
 
-            <div class="col-12 col-md-6">
+            {% if 'vision' in form.fields %}
+            <div class="col-12 {% if 'mission' in form.fields %}col-md-6{% endif %}">
                 <label for="id_vision" class="form-label fw-medium">Vision</label>
                 <textarea
                     id="id_vision"
@@ -185,8 +197,10 @@
                 </div>
                 {% endif %}
             </div>
+            {% endif %}
 
-            <div class="col-12 col-md-6">
+            {% if 'mission' in form.fields %}
+            <div class="col-12 {% if 'vision' in form.fields %}col-md-6{% endif %}">
                 <label for="id_mission" class="form-label fw-medium">Mission</label>
                 <textarea
                     id="id_mission"
@@ -201,8 +215,10 @@
                 </div>
                 {% endif %}
             </div>
+            {% endif %}
 
-            <div class="col-12 col-lg-6">
+            {% if 'aims' in form.fields %}
+            <div class="col-12 {% if 'activities' in form.fields %}col-lg-6{% endif %}">
                 <label for="id_aims" class="form-label fw-medium">Aims</label>
                 <textarea
                     id="id_aims"
@@ -221,8 +237,10 @@
                 </div>
                 {% endif %}
             </div>
+            {% endif %}
 
-            <div class="col-12 col-lg-6">
+            {% if 'activities' in form.fields %}
+            <div class="col-12 {% if 'aims' in form.fields %}col-lg-6{% endif %}">
                 <label for="id_activities" class="form-label fw-medium">Activities</label>
                 <textarea
                     id="id_activities"
@@ -241,8 +259,10 @@
                 </div>
                 {% endif %}
             </div>
+            {% endif %}
 
-            <div class="col-12 col-md-6">
+            {% if 'audience' in form.fields %}
+            <div class="col-12 {% if 'benefits' in form.fields %}col-md-6{% endif %}">
                 <label for="id_audience" class="form-label fw-medium">Target Audience</label>
                 <textarea
                     id="id_audience"
@@ -257,8 +277,10 @@
                 </div>
                 {% endif %}
             </div>
+            {% endif %}
 
-            <div class="col-12 col-md-6">
+            {% if 'benefits' in form.fields %}
+            <div class="col-12 {% if 'audience' in form.fields %}col-md-6{% endif %}">
                 <label for="id_benefits" class="form-label fw-medium">Member Benefits</label>
                 <textarea
                     id="id_benefits"
@@ -273,16 +295,20 @@
                 </div>
                 {% endif %}
             </div>
+            {% endif %}
         </div>
     </section>
+    {% endif %}
 
     {# Section 3: Additional Settings & Logo #}
+    {% if 'logo' in form.fields or 'has_library' in form.fields or 'is_active' in form.fields %}
     <section class="surface-card p-4 mb-4" aria-labelledby="clubSettingsHeading">
         <h2 class="h5 mb-1" id="clubSettingsHeading">Logo &amp; Additional Settings</h2>
         <p class="text-muted small mb-4">Configure club branding, library support, and active directory status.</p>
 
         <div class="row g-4 align-items-start">
-            <div class="col-12 col-lg-7">
+            {% if 'logo' in form.fields %}
+            <div class="col-12 {% if 'has_library' in form.fields or 'is_active' in form.fields %}col-lg-7{% endif %}">
                 <label for="id_logo" class="form-label fw-medium">Club Logo</label>
                 <input
                     type="file"
@@ -321,9 +347,12 @@
                     </div>
                 </div>
             </div>
+            {% endif %}
 
-            <div class="col-12 col-lg-5">
+            {% if 'has_library' in form.fields or 'is_active' in form.fields %}
+            <div class="col-12 {% if 'logo' in form.fields %}col-lg-5{% endif %}">
                 <div class="p-3 rounded-3 border bg-light-subtle d-grid gap-3">
+                    {% if 'has_library' in form.fields %}
                     <div class="form-check">
                         <input
                             type="checkbox"
@@ -336,7 +365,9 @@
                         </label>
                         <div class="form-text mt-0">Enable book and resource lending tracking for this club.</div>
                     </div>
+                    {% endif %}
 
+                    {% if 'is_active' in form.fields %}
                     <div class="form-check">
                         <input
                             type="checkbox"
@@ -349,16 +380,19 @@
                         </label>
                         <div class="form-text mt-0">Active clubs appear in the public directory and accept applications.</div>
                     </div>
+                    {% endif %}
                 </div>
             </div>
+            {% endif %}
         </div>
     </section>
+    {% endif %}
 
     <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
         {% if cancel_url and cancel_url != '#' %}
         <a href="{{ cancel_url }}" class="btn-app-secondary">Cancel</a>
         {% endif %}
-        <button type="submit" class="btn-app-primary">
+        <button type="submit" class="btn-app-primary" id="clubFormSubmitBtn">
             <i class="bi bi-check-lg" aria-hidden="true"></i>
             <span>{% if is_edit %}Save Changes{% else %}Create Club{% endif %}</span>
         </button>

@@ -2330,13 +2330,42 @@ const App = {
         const counter = document.getElementById('id_short_description_counter');
         const shortDescClientError = document.getElementById('id_short_description_client_error');
         const shortDescServerError = document.getElementById('id_short_description_error');
+        const submitBtn = document.getElementById('clubFormSubmitBtn') || form.querySelector('button[type="submit"]');
+        let isSubmitting = false;
+
+        const clearServerError = (field, serverErrorEl) => {
+            if (serverErrorEl) {
+                serverErrorEl.textContent = '';
+                serverErrorEl.classList.remove('d-block');
+                serverErrorEl.classList.add('d-none');
+            }
+            if (field) {
+                field.classList.remove('is-invalid');
+                field.removeAttribute('aria-invalid');
+            }
+        };
+
+        const nameInput = document.getElementById('id_name');
+        const nameServerError = document.getElementById('id_name_error');
+        if (nameInput && nameServerError) {
+            nameInput.addEventListener('input', () => clearServerError(nameInput, nameServerError));
+        }
+
+        const categorySelect = document.getElementById('id_category');
+        const categoryServerError = document.getElementById('id_category_error');
+        if (categorySelect && categoryServerError) {
+            categorySelect.addEventListener('change', () => clearServerError(categorySelect, categoryServerError));
+        }
 
         if (shortDesc && counter) {
             const maxLen = Number(shortDesc.getAttribute('maxlength')) || 200;
 
-            const updateShortDesc = () => {
+            const updateShortDesc = (clearServer = false) => {
                 const len = shortDesc.value.length;
                 counter.textContent = `${len} / ${maxLen}`;
+                if (clearServer) {
+                    clearServerError(shortDesc, shortDescServerError);
+                }
                 if (len > maxLen) {
                     shortDesc.setCustomValidity(`Short description must not exceed ${maxLen} characters.`);
                     shortDesc.classList.add('is-invalid');
@@ -2353,15 +2382,15 @@ const App = {
                         shortDescClientError.classList.remove('d-block');
                         shortDescClientError.classList.add('d-none');
                     }
-                    if (!shortDescServerError) {
+                    if (clearServer || !shortDescServerError || shortDescServerError.classList.contains('d-none')) {
                         shortDesc.classList.remove('is-invalid');
                         shortDesc.removeAttribute('aria-invalid');
                     }
                 }
             };
 
-            updateShortDesc();
-            shortDesc.addEventListener('input', updateShortDesc);
+            updateShortDesc(false);
+            shortDesc.addEventListener('input', () => updateShortDesc(true));
         }
 
         const logoInput = document.getElementById('id_logo');
@@ -2401,10 +2430,7 @@ const App = {
                     }
                     clearPreview();
                 } else {
-                    if (!logoServerError) {
-                        logoInput.classList.remove('is-invalid');
-                        logoInput.removeAttribute('aria-invalid');
-                    }
+                    clearServerError(logoInput, logoServerError);
                     if (logoClientError) {
                         logoClientError.textContent = '';
                         logoClientError.classList.remove('d-block');
@@ -2414,6 +2440,7 @@ const App = {
             };
 
             logoInput.addEventListener('change', () => {
+                clearServerError(logoInput, logoServerError);
                 const file = logoInput.files && logoInput.files[0];
                 if (!file) {
                     setLogoError('');
@@ -2445,13 +2472,24 @@ const App = {
                     previewWrap.classList.remove('d-none');
                 }
             });
-
-            form.addEventListener('submit', () => {
-                if (!logoInput.files || !logoInput.files.length) {
-                    logoInput.setCustomValidity('');
-                }
-            });
         }
+
+        form.addEventListener('submit', (event) => {
+            if (isSubmitting) {
+                event.preventDefault();
+                return;
+            }
+            if (logoInput && (!logoInput.files || !logoInput.files.length)) {
+                logoInput.setCustomValidity('');
+            }
+            if (!form.checkValidity()) {
+                return;
+            }
+            isSubmitting = true;
+            if (submitBtn) {
+                submitBtn.disabled = true;
+            }
+        });
     },
 
     /**
@@ -2532,27 +2570,10 @@ const App = {
         const toggleActivateNote = document.getElementById('toggleClubActivateNote');
         const toggleSubmitBtn = document.getElementById('toggleClubStatusSubmit');
         const toggleButtons = document.querySelectorAll('[data-toggle-club-btn]');
-
-        const isValidSameOriginUrl = (rawUrl) => {
-            if (!rawUrl) {
-                return false;
-            }
-            const trimmed = rawUrl.trim();
-            if (!trimmed || trimmed === '#' || trimmed.startsWith('#') || trimmed.startsWith('//')) {
-                return false;
-            }
-            try {
-                const parsed = new URL(trimmed, window.location.href);
-                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-                    return false;
-                }
-                return parsed.origin === window.location.origin;
-            } catch (err) {
-                return false;
-            }
-        };
+        let isToggling = false;
 
         const resetToggleModal = () => {
+            isToggling = false;
             if (toggleForm) {
                 toggleForm.setAttribute('action', '');
             }
@@ -2587,7 +2608,8 @@ const App = {
                     const clubName = (btn.getAttribute('data-club-name') || '').trim() || 'this club';
                     const isActive = btn.getAttribute('data-club-active') === 'true';
 
-                    if (isValidSameOriginUrl(url)) {
+                    if (this.isValidSameOriginUrl(url)) {
+                        isToggling = false;
                         toggleForm.setAttribute('action', url.trim());
                         toggleSubmitBtn.disabled = false;
                         if (toggleTitleEl) {
@@ -2617,9 +2639,12 @@ const App = {
 
             toggleForm.addEventListener('submit', (event) => {
                 const actionUrl = toggleForm.getAttribute('action') || '';
-                if (toggleSubmitBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
+                if (isToggling || toggleSubmitBtn.disabled || !this.isValidSameOriginUrl(actionUrl)) {
                     event.preventDefault();
+                    return;
                 }
+                isToggling = true;
+                toggleSubmitBtn.disabled = true;
             });
 
             toggleModal.addEventListener('hidden.bs.modal', resetToggleModal);
