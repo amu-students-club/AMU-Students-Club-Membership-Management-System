@@ -1,0 +1,358 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Officer Requests | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Officer Request and Approval Management (SRS v3.0, FR-12)
+
+  Proposed Django Integration Contract (subject to backend confirmation):
+  - club: selected club object (expects club.name)
+  - officer_requests: iterable of officer request records with:
+      student (full_name / user.get_full_name, university_id) or student_name / university_id
+      role / requested_role ('vice_leader', 'secretary'), get_role_display / get_requested_role_display
+      status ('pending', 'approved', 'declined', 'closed'), get_status_display
+      requested_by (full_name / get_full_name), created_at
+      optional reviewed_by, decided_at, decision_note
+      optional approve_url, decline_url, decide_url (supplied ONLY for authorized Club Admins on pending requests)
+  - request_form: optional Django Form/ModelForm supplied ONLY for authorized Club Leaders
+  - create_request_url: optional POST URL for creating a Vice Leader / Secretary request
+  - officers_url, dashboard_url: optional navigation URLs (rendered only when != '#')
+  - active_page: 'officer_requests' or 'manage_clubs'
+
+  Security & permission rules (enforced server-side):
+  - Only Club Leaders of the club may create requests (for Vice Leader or Secretary only).
+  - Only Club Admins of the club may approve or decline pending requests.
+  - Only valid state transitions from 'pending' -> 'approved' | 'declined' | 'closed' are permitted.
+  - Backend must notify the Club Leader and affected student when a request is decided.
+#}
+
+{# Header #}
+<div class="dashboard-page-header">
+    <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h1 class="page-title mb-0">Officer Requests</h1>
+            {% if club %}
+            <span class="app-status-badge app-status-brand">{% firstof club.name club %}</span>
+            {% endif %}
+        </div>
+        <p class="text-muted mb-0">
+            Request Vice Leader or Secretary appointments and review pending officer approval requests.
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        {% if officers_url and officers_url != '#' %}
+        <a href="{{ officers_url }}" class="btn-app-secondary">
+            <i class="bi bi-person-badge" aria-hidden="true"></i>
+            <span>Club Officers</span>
+        </a>
+        {% endif %}
+        {% if dashboard_url and dashboard_url != '#' %}
+        <a href="{{ dashboard_url }}" class="btn-app-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Back to Dashboard</span>
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} mb-4" role="alert">
+        {{ message }}
+    </div>
+    {% endfor %}
+{% endif %}
+
+{# Overview Summary Cards #}
+<section class="row g-3 g-lg-4 mb-4" aria-label="Officer requests summary">
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-file-earmark-text"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Total Requests</div>
+                <div class="stat-card-value">{% if total_requests_count is not None %}{{ total_requests_count }}{% else %}{{ officer_requests|length|default:0 }}{% endif %}</div>
+                <div class="text-muted small">All recorded requests</div>
+            </div>
+        </div>
+    </div>
+
+    {% if pending_requests_count is not None %}
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-amber" aria-hidden="true">
+                <i class="bi bi-hourglass-split"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Pending Review</div>
+                <div class="stat-card-value">{{ pending_requests_count }}</div>
+                <div class="text-muted small">Awaiting Club Admin</div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if decided_requests_count is not None %}
+    <div class="col-12 col-sm-6 col-lg-4">
+        <div class="surface-card stat-card h-100">
+            <span class="app-icon-tile app-tile-teal" aria-hidden="true">
+                <i class="bi bi-check-circle"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-muted fw-medium">Decided / Closed</div>
+                <div class="stat-card-value">{{ decided_requests_count }}</div>
+                <div class="text-muted small">Approved, declined, or closed</div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+{# Conditional Request Creation Form (Club Leader only, supplied by backend) #}
+{% if request_form and create_request_url and create_request_url != '#' %}
+<section class="surface-card p-4 mb-4" aria-labelledby="createOfficerRequestHeading">
+    <h2 class="h5 mb-1" id="createOfficerRequestHeading">Request Officer Appointment</h2>
+    <p class="text-muted small mb-3">
+        Submit a request to appoint an eligible student as Vice Leader or Secretary. The Club Admin will review and decide this request.
+    </p>
+
+    {% if request_form.non_field_errors %}
+    <div class="alert alert-danger mb-3" role="alert">
+        {% for error in request_form.non_field_errors %}
+        <div>{{ error }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <form method="post" action="{{ create_request_url }}" class="row g-3 align-items-end" data-officer-request-form>
+        {% csrf_token %}
+        {% for hidden in request_form.hidden_fields %}{{ hidden }}{% endfor %}
+
+        {% for field in request_form.visible_fields %}
+        <div class="col-12 {% if forloop.first %}col-md-5{% else %}col-md-4{% endif %}">
+            <label for="{{ field.id_for_label }}" class="form-label fw-medium">
+                {{ field.label }}
+                {% if field.field.required %}<span class="text-danger" aria-hidden="true">*</span>{% endif %}
+            </label>
+            {{ field }}
+            {% if field.help_text %}
+            <div class="form-text">{{ field.help_text }}</div>
+            {% endif %}
+            {% if field.errors %}
+            <div class="invalid-feedback d-block">
+                {% for error in field.errors %}<div>{{ error }}</div>{% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <div class="col-12 col-md-3 d-grid">
+            <button type="submit" class="btn-app-primary w-100" data-officer-request-submit>
+                <i class="bi bi-send" aria-hidden="true"></i>
+                <span>Submit Request</span>
+            </button>
+        </div>
+    </form>
+</section>
+{% endif %}
+
+{# Requests Filter & List #}
+<section aria-labelledby="officerRequestsListHeading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="h5 mb-0" id="officerRequestsListHeading">Requests &amp; History</h2>
+        <span
+            id="officerReqResultCount"
+            class="text-muted small fw-medium"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true">
+            Showing {{ officer_requests|length|default:0 }} {% if officer_requests|length == 1 %}request{% else %}requests{% endif %}
+        </span>
+    </div>
+
+    <div class="surface-card p-3 mb-4" aria-label="Search and filter officer requests">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-6">
+                <div class="club-search-wrap">
+                    <label for="officerReqSearch" class="visually-hidden">Search officer requests by student name or university ID</label>
+                    <i class="bi bi-search club-search-icon" aria-hidden="true"></i>
+                    <input
+                        type="search"
+                        id="officerReqSearch"
+                        class="form-control app-form-control club-search-input"
+                        placeholder="Search by student name or university ID..."
+                        autocomplete="off"
+                        data-officer-req-search>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-4">
+                <label for="officerReqStatus" class="visually-hidden">Filter requests by status</label>
+                <select id="officerReqStatus" class="form-select app-form-control" data-officer-req-status>
+                    <option value="all">All statuses</option>
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="declined">Declined</option>
+                    <option value="closed">Closed</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-2 d-grid">
+                <button type="button" class="btn-app-secondary w-100" data-officer-req-clear>
+                    Clear filters
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-grid gap-3" id="officerRequestsList">
+        {% for req in officer_requests %}
+        {% firstof req.student.full_name req.student.user.get_full_name req.student_name 'Student' as r_student_name %}
+        {% firstof req.student.university_id req.university_id 'Not provided' as r_uid %}
+        {% firstof req.get_requested_role_display req.get_role_display req.requested_role req.role 'Officer' as r_role_label %}
+        {% firstof req.status '' as r_status_key %}
+        {% firstof req.approve_url req.decide_url '' as r_approve_url %}
+        {% firstof req.decline_url req.decide_url '' as r_decline_url %}
+        <article
+            class="surface-card manage-announcement-card {% if r_status_key|lower == 'approved' %}manage-announcement-published{% elif r_status_key|lower == 'pending' %}manage-announcement-draft{% else %}manage-announcement-unknown{% endif %}"
+            data-officer-req-item
+            data-req-student="{{ r_student_name|lower }}"
+            data-req-uid="{{ r_uid|lower }}"
+            data-req-status="{{ r_status_key|lower }}">
+            <div class="manage-announcement-meta">
+                <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+                    <span class="app-status-badge app-status-brand">{{ r_role_label }}</span>
+
+                    {% if r_status_key|lower == 'pending' %}
+                    <span class="app-status-badge app-status-warning">
+                        <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>{% firstof req.get_status_display 'Pending' %}
+                    </span>
+                    {% elif r_status_key|lower == 'approved' %}
+                    <span class="app-status-badge app-status-success">
+                        <i class="bi bi-check-circle me-1" aria-hidden="true"></i>{% firstof req.get_status_display 'Approved' %}
+                    </span>
+                    {% elif r_status_key|lower == 'declined' %}
+                    <span class="app-status-badge app-status-danger">
+                        <i class="bi bi-x-circle me-1" aria-hidden="true"></i>{% firstof req.get_status_display 'Declined' %}
+                    </span>
+                    {% elif r_status_key|lower == 'closed' %}
+                    <span class="app-status-badge bg-light text-muted border">
+                        <i class="bi bi-lock me-1" aria-hidden="true"></i>{% firstof req.get_status_display 'Closed' %}
+                    </span>
+                    {% else %}
+                    <span class="app-status-badge bg-light text-muted border">Status unavailable</span>
+                    {% endif %}
+                </div>
+
+                {% if req.created_at %}
+                <span class="text-muted small flex-shrink-0">
+                    <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Requested {% if req.created_at|date:"M j, Y" %}{{ req.created_at|date:"M j, Y" }}{% else %}{{ req.created_at }}{% endif %}
+                </span>
+                {% endif %}
+            </div>
+
+            <h3 class="manage-announcement-title">{{ r_student_name }}</h3>
+            <div class="text-muted small mb-2">
+                University ID: <span class="fw-medium text-ink">{{ r_uid }}</span>
+                {% if req.requested_by %}
+                &middot; Requested by {% firstof req.requested_by.full_name req.requested_by.get_full_name req.requested_by %}
+                {% endif %}
+            </div>
+
+            {% if req.decision_note %}
+            <div class="membership-reason-box mt-2">
+                <div class="small fw-semibold text-ink mb-1">Decision Note</div>
+                <p class="text-muted small mb-0">{{ req.decision_note }}</p>
+            </div>
+            {% endif %}
+
+            {% if r_status_key|lower == 'pending' %}
+                {% if r_approve_url and r_approve_url != '#' or r_decline_url and r_decline_url != '#' %}
+                <div class="manage-announcement-actions">
+                    {% if r_decline_url and r_decline_url != '#' %}
+                    <button
+                        type="button"
+                        class="manage-announcement-action-btn manage-announcement-action-danger"
+                        data-bs-toggle="modal"
+                        data-bs-target="#officerRequestDecisionModal"
+                        data-officer-req-decision-btn
+                        data-decision-url="{{ r_decline_url }}"
+                        data-decision-type="decline"
+                        data-student-name="{{ r_student_name }}"
+                        data-role-label="{{ r_role_label }}">
+                        <i class="bi bi-x-circle" aria-hidden="true"></i>
+                        <span>Decline</span>
+                    </button>
+                    {% endif %}
+
+                    {% if r_approve_url and r_approve_url != '#' %}
+                    <button
+                        type="button"
+                        class="manage-announcement-action-btn"
+                        data-bs-toggle="modal"
+                        data-bs-target="#officerRequestDecisionModal"
+                        data-officer-req-decision-btn
+                        data-decision-url="{{ r_approve_url }}"
+                        data-decision-type="approve"
+                        data-student-name="{{ r_student_name }}"
+                        data-role-label="{{ r_role_label }}">
+                        <i class="bi bi-check-circle" aria-hidden="true"></i>
+                        <span>Approve</span>
+                    </button>
+                    {% endif %}
+                </div>
+                {% endif %}
+            {% endif %}
+        </article>
+        {% empty %}
+        <div class="surface-card empty-state">
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-person-badge"></i>
+            </span>
+            <h3 class="h6 mb-0">No officer requests yet</h3>
+            <p class="text-muted small mb-0">Vice Leader and Secretary requests for this club will appear here.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div id="officerReqNoResults" class="surface-card empty-state d-none mt-3" role="status" aria-live="polite">
+        <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+            <i class="bi bi-search"></i>
+        </span>
+        <h3 class="h6 mb-0">No matching officer requests</h3>
+        <p class="text-muted small mb-2">Try a different student name, university ID, or status filter.</p>
+        <button type="button" class="btn-app-secondary" data-officer-req-clear>Clear filters</button>
+    </div>
+</section>
+
+{# Club Admin Decision Confirmation Modal #}
+<div class="modal fade" id="officerRequestDecisionModal" tabindex="-1" aria-labelledby="officerRequestDecisionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="" id="officerRequestDecisionForm">
+                {% csrf_token %}
+                <input type="hidden" name="decision" id="officerRequestDecisionValue" value="">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="officerRequestDecisionModalLabel">Review Officer Request</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2" id="officerRequestDecisionMessage">
+                        Confirm decision for this officer request.
+                    </p>
+                    <p class="text-muted small mb-0">
+                        The Club Leader and affected student will be notified when the decision is saved.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-app-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="officerRequestDecisionSubmit" disabled>Confirm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

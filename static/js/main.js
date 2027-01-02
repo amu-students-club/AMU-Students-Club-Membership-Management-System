@@ -38,6 +38,216 @@ const App = {
         this.initAccountStatus();
         this.initPasswordChange();
         this.initProfileEdit();
+        this.initOfficerRequests();
+    },
+
+    /**
+     * Filter officer requests, prevent duplicate request submissions,
+     * and handle Club Admin approve/decline confirmation modal.
+     */
+    initOfficerRequests() {
+        const searchInput = document.querySelector('[data-officer-req-search]');
+        const statusSelect = document.querySelector('[data-officer-req-status]');
+        const clearButtons = document.querySelectorAll('[data-officer-req-clear]');
+        const items = Array.from(document.querySelectorAll('[data-officer-req-item]'));
+        const noResults = document.getElementById('officerReqNoResults');
+        const countEl = document.getElementById('officerReqResultCount');
+
+        if ((searchInput || statusSelect) && items.length) {
+            const filterRequests = () => {
+                const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                const status = statusSelect ? statusSelect.value.toLowerCase() : 'all';
+                const total = items.length;
+                let visibleCount = 0;
+
+                items.forEach((item) => {
+                    const name = (item.getAttribute('data-req-student') || '').toLowerCase();
+                    const uid = (item.getAttribute('data-req-uid') || '').toLowerCase();
+                    const itemStatus = (item.getAttribute('data-req-status') || '').toLowerCase();
+
+                    const matchesQuery = !query || name.includes(query) || uid.includes(query);
+                    const matchesStatus = status === 'all' || itemStatus === status;
+                    const visible = matchesQuery && matchesStatus;
+
+                    item.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+                });
+
+                if (countEl) {
+                    const noun = total === 1 ? 'request' : 'requests';
+                    countEl.textContent = visibleCount === total
+                        ? `Showing ${total} ${noun}`
+                        : `Showing ${visibleCount} of ${total} ${noun}`;
+                }
+
+                if (noResults) {
+                    noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+                }
+            };
+
+            filterRequests();
+
+            if (searchInput) {
+                searchInput.addEventListener('input', filterRequests);
+            }
+            if (statusSelect) {
+                statusSelect.addEventListener('change', filterRequests);
+            }
+
+            clearButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (searchInput) {
+                        searchInput.value = '';
+                    }
+                    if (statusSelect) {
+                        statusSelect.value = 'all';
+                    }
+                    filterRequests();
+                    if (searchInput) {
+                        searchInput.focus();
+                    }
+                });
+            });
+        }
+
+        const createForm = document.querySelector('[data-officer-request-form]');
+        if (createForm) {
+            const createSubmitBtn = createForm.querySelector('[data-officer-request-submit]');
+            let createSubmitting = false;
+
+            createForm.addEventListener('submit', (event) => {
+                if (createSubmitting) {
+                    event.preventDefault();
+                    return;
+                }
+                if (!createForm.checkValidity()) {
+                    event.preventDefault();
+                    const firstInvalid = createForm.querySelector(':invalid');
+                    if (firstInvalid) {
+                        firstInvalid.focus();
+                    }
+                    return;
+                }
+                createSubmitting = true;
+                createForm.setAttribute('aria-busy', 'true');
+                if (createSubmitBtn) {
+                    window.setTimeout(() => {
+                        createSubmitBtn.disabled = true;
+                    }, 0);
+                }
+            });
+        }
+
+        const modal = document.getElementById('officerRequestDecisionModal');
+        const decisionForm = document.getElementById('officerRequestDecisionForm');
+        const decisionValueEl = document.getElementById('officerRequestDecisionValue');
+        const titleEl = document.getElementById('officerRequestDecisionModalLabel');
+        const msgEl = document.getElementById('officerRequestDecisionMessage');
+        const submitBtn = document.getElementById('officerRequestDecisionSubmit');
+        const decisionButtons = document.querySelectorAll('[data-officer-req-decision-btn]');
+
+        const isValidSameOriginUrl = (rawUrl) => {
+            if (!rawUrl) {
+                return false;
+            }
+            const trimmed = rawUrl.trim();
+            if (!trimmed || trimmed === '#' || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+                return false;
+            }
+            try {
+                const parsed = new URL(trimmed, window.location.href);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                    return false;
+                }
+                return parsed.origin === window.location.origin;
+            } catch (err) {
+                return false;
+            }
+        };
+
+        const resetDecisionModal = () => {
+            if (decisionForm) {
+                decisionForm.setAttribute('action', '');
+                decisionForm.removeAttribute('aria-busy');
+            }
+            if (decisionValueEl) {
+                decisionValueEl.value = '';
+            }
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Confirm';
+                submitBtn.className = 'btn btn-primary';
+            }
+            if (titleEl) {
+                titleEl.textContent = 'Review Officer Request';
+            }
+            if (msgEl) {
+                msgEl.textContent = 'Confirm decision for this officer request.';
+            }
+        };
+
+        if (modal && decisionForm && submitBtn) {
+            let decisionSubmitting = false;
+            resetDecisionModal();
+
+            decisionButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const url = btn.getAttribute('data-decision-url') || '';
+                    const type = btn.getAttribute('data-decision-type') || 'approve';
+                    const studentName = (btn.getAttribute('data-student-name') || '').trim() || 'this student';
+                    const roleLabel = (btn.getAttribute('data-role-label') || '').trim() || 'officer';
+
+                    if (isValidSameOriginUrl(url)) {
+                        decisionForm.setAttribute('action', url.trim());
+                        if (decisionValueEl) {
+                            decisionValueEl.value = type;
+                        }
+                        submitBtn.disabled = false;
+                        if (type === 'decline') {
+                            if (titleEl) {
+                                titleEl.textContent = 'Decline Officer Request';
+                            }
+                            if (msgEl) {
+                                msgEl.textContent = `Are you sure you want to decline appointing ${studentName} as ${roleLabel}?`;
+                            }
+                            submitBtn.textContent = 'Decline Request';
+                            submitBtn.className = 'btn btn-danger';
+                        } else {
+                            if (titleEl) {
+                                titleEl.textContent = 'Approve Officer Request';
+                            }
+                            if (msgEl) {
+                                msgEl.textContent = `Approve appointing ${studentName} as ${roleLabel}?`;
+                            }
+                            submitBtn.textContent = 'Approve Request';
+                            submitBtn.className = 'btn-app-primary';
+                        }
+                    } else {
+                        resetDecisionModal();
+                    }
+                });
+            });
+
+            decisionForm.addEventListener('submit', (event) => {
+                const actionUrl = decisionForm.getAttribute('action') || '';
+                if (decisionSubmitting || submitBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
+                    event.preventDefault();
+                    return;
+                }
+                decisionSubmitting = true;
+                decisionForm.setAttribute('aria-busy', 'true');
+                window.setTimeout(() => {
+                    submitBtn.disabled = true;
+                }, 0);
+            });
+
+            modal.addEventListener('hidden.bs.modal', () => {
+                decisionSubmitting = false;
+                resetDecisionModal();
+            });
+        }
     },
 
     /**
