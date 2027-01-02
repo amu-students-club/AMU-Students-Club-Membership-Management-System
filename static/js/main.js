@@ -2256,6 +2256,7 @@ const App = {
         const resetEndModal = () => {
             if (endForm) {
                 endForm.setAttribute('action', '');
+                endForm.removeAttribute('aria-busy');
             }
             if (endSubmitBtn) {
                 endSubmitBtn.disabled = true;
@@ -2269,6 +2270,7 @@ const App = {
         };
 
         if (endModal && endForm && endSubmitBtn) {
+            let isSubmitting = false;
             resetEndModal();
 
             endButtons.forEach((btn) => {
@@ -2294,12 +2296,21 @@ const App = {
 
             endForm.addEventListener('submit', (event) => {
                 const actionUrl = endForm.getAttribute('action') || '';
-                if (endSubmitBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
+                if (isSubmitting || endSubmitBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
                     event.preventDefault();
+                    return;
                 }
+                isSubmitting = true;
+                endForm.setAttribute('aria-busy', 'true');
+                window.setTimeout(() => {
+                    endSubmitBtn.disabled = true;
+                }, 0);
             });
 
-            endModal.addEventListener('hidden.bs.modal', resetEndModal);
+            endModal.addEventListener('hidden.bs.modal', () => {
+                isSubmitting = false;
+                resetEndModal();
+            });
         }
     },
 

@@ -20,9 +20,19 @@
   - assign_officer_url: optional POST endpoint URL for appointing/replacing an officer
   - assign_form: optional Django Form/ModelForm with role.field.choices, student.field.choices, errors, non_field_errors
   - active_page: 'manage_clubs' or 'officers'
+  FR-28 & BR-18 authorization rules (enforced server-side):
+  - Vice Leader / Secretary: Club Admin or Clubs Executive may end the appointment (supply officer.end_url).
+  - Club Leader / Club Admin: Clubs Executive only may end the appointment (supply officer.end_url).
+  - Ending an appointment preserves the historical record (status + end_date per BR-14) and keeps
+    the student's user account and club membership intact.
 #}
 
-{# Header #}
+{# Header   FR-28 & BR-18 authorization rules (enforced server-side):
+  - Vice Leader / Secretary: Club Admin or Clubs Executive may end the appointment (supply officer.end_url).
+  - Club Leader / Club Admin: Clubs Executive only may end the appointment (supply officer.end_url).
+  - Ending an appointment preserves the historical record (status + end_date per BR-14) and keeps
+    the student's user account and club membership intact.
+#}
 <div class="dashboard-page-header">
     <div>
         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
@@ -59,7 +69,12 @@
     </div>
 </div>
 
-{# Summary Cards #}
+{# Summary Cards   FR-28 & BR-18 authorization rules (enforced server-side):
+  - Vice Leader / Secretary: Club Admin or Clubs Executive may end the appointment (supply officer.end_url).
+  - Club Leader / Club Admin: Clubs Executive only may end the appointment (supply officer.end_url).
+  - Ending an appointment preserves the historical record (status + end_date per BR-14) and keeps
+    the student's user account and club membership intact.
+#}
 <section class="row g-3 g-lg-4 mb-4" aria-label="Club officers summary">
     <div class="col-12 col-sm-6 col-lg-4">
         <div class="surface-card stat-card h-100">
@@ -109,7 +124,12 @@
     {% endfor %}
 {% endif %}
 
-{# Current Officers #}
+{# Current Officers   FR-28 & BR-18 authorization rules (enforced server-side):
+  - Vice Leader / Secretary: Club Admin or Clubs Executive may end the appointment (supply officer.end_url).
+  - Club Leader / Club Admin: Clubs Executive only may end the appointment (supply officer.end_url).
+  - Ending an appointment preserves the historical record (status + end_date per BR-14) and keeps
+    the student's user account and club membership intact.
+#}
 <section class="mb-4" aria-labelledby="currentOfficersHeading">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h2 class="h5 mb-0" id="currentOfficersHeading">Current Officers</h2>
@@ -151,7 +171,7 @@
                         <span>Replace</span>
                     </a>
                     {% endif %}
-                    {% if officer.end_url and officer.end_url != '#' %}
+                    {% if officer.end_url and officer.end_url != '#' and officer.can_end is not False %}
                     <button
                         type="button"
                         class="manage-announcement-action-btn manage-announcement-action-danger"
@@ -183,7 +203,12 @@
     </div>
 </section>
 
-{# Conditional Appoint / Replace Officer Form #}
+{# Conditional Appoint / Replace Officer Form   FR-28 & BR-18 authorization rules (enforced server-side):
+  - Vice Leader / Secretary: Club Admin or Clubs Executive may end the appointment (supply officer.end_url).
+  - Club Leader / Club Admin: Clubs Executive only may end the appointment (supply officer.end_url).
+  - Ending an appointment preserves the historical record (status + end_date per BR-14) and keeps
+    the student's user account and club membership intact.
+#}
 {% if assign_officer_url and assign_officer_url != '#' and assign_form %}
 <section class="surface-card p-4 mb-4" aria-labelledby="assignOfficerHeading">
     <h2 class="h5 mb-1" id="assignOfficerHeading">Appoint or Replace Officer</h2>
@@ -258,7 +283,12 @@
 </section>
 {% endif %}
 
-{# Officer History #}
+{# Officer History   FR-28 & BR-18 authorization rules (enforced server-side):
+  - Vice Leader / Secretary: Club Admin or Clubs Executive may end the appointment (supply officer.end_url).
+  - Club Leader / Club Admin: Clubs Executive only may end the appointment (supply officer.end_url).
+  - Ending an appointment preserves the historical record (status + end_date per BR-14) and keeps
+    the student's user account and club membership intact.
+#}
 <section aria-labelledby="officerHistoryHeading">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h2 class="h5 mb-0" id="officerHistoryHeading">Officer History</h2>
@@ -377,7 +407,12 @@
     {% endif %}
 </section>
 
-{# End Appointment Confirmation Modal (submits POST form with CSRF token) #}
+{# End Appointment Confirmation Modal (submits POST form with CSRF token)   FR-28 & BR-18 authorization rules (enforced server-side):
+  - Vice Leader / Secretary: Club Admin or Clubs Executive may end the appointment (supply officer.end_url).
+  - Club Leader / Club Admin: Clubs Executive only may end the appointment (supply officer.end_url).
+  - Ending an appointment preserves the historical record (status + end_date per BR-14) and keeps
+    the student's user account and club membership intact.
+#}
 <div class="modal fade" id="endOfficerModal" tabindex="-1" aria-labelledby="endOfficerModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -393,7 +428,7 @@
                         <strong id="endOfficerName">this student</strong>?
                     </p>
                     <p class="text-muted small mb-0">
-                        This appointment will be closed and preserved in the club's officer history.
+                        This closes the appointment and preserves the record in Officer History. The student's user account and club membership will remain intact.
                     </p>
                 </div>
                 <div class="modal-footer">
