@@ -25,9 +25,17 @@
   - Only authorized club officers can register a verified student directly.
   - Student must already be verified and active, with no duplicate active membership.
   - Handle any existing pending application per SRS rules and record an audit log entry.
+  FR-19 backend responsibilities (enforced server-side):
+  - Only authorized club officers can remove a member (optional member.remove_url).
+  - Require non-empty end_reason; preserve membership history by recording ended_at and end_reason.
+  - Never permanently delete membership records.
 #}
 
-{# Section A: Page Header #}
+{# Section A: Page Header   FR-19 backend responsibilities (enforced server-side):
+  - Only authorized club officers can remove a member (optional member.remove_url).
+  - Require non-empty end_reason; preserve membership history by recording ended_at and end_reason.
+  - Never permanently delete membership records.
+#}
 <div class="dashboard-page-header">
     <div>
         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
@@ -65,7 +73,11 @@
     {% endfor %}
 {% endif %}
 
-{# Section B: Summary Cards #}
+{# Section B: Summary Cards   FR-19 backend responsibilities (enforced server-side):
+  - Only authorized club officers can remove a member (optional member.remove_url).
+  - Require non-empty end_reason; preserve membership history by recording ended_at and end_reason.
+  - Never permanently delete membership records.
+#}
 <section class="row g-3 g-lg-4 mb-4" aria-label="Membership summary">
     <div class="col-12 col-sm-6 col-lg-4">
         <div class="surface-card stat-card">
@@ -107,7 +119,11 @@
     </div>
 </section>
 
-{# Conditional FR-18: Register Verified Student Directly #}
+{# Conditional FR-18: Register Verified Student Directly   FR-19 backend responsibilities (enforced server-side):
+  - Only authorized club officers can remove a member (optional member.remove_url).
+  - Require non-empty end_reason; preserve membership history by recording ended_at and end_reason.
+  - Never permanently delete membership records.
+#}
 {% if register_member_url and register_member_url != '#' or register_member_form %}
 <section class="surface-card p-4 mb-4" id="registerMemberSection" aria-labelledby="registerMemberHeading">
     <h2 class="h5 mb-1" id="registerMemberHeading">Register Verified Student</h2>
@@ -186,7 +202,11 @@
 </section>
 {% endif %}
 
-{# Section C: Search & Filtering #}
+{# Section C: Search & Filtering   FR-19 backend responsibilities (enforced server-side):
+  - Only authorized club officers can remove a member (optional member.remove_url).
+  - Require non-empty end_reason; preserve membership history by recording ended_at and end_reason.
+  - Never permanently delete membership records.
+#}
 <section class="surface-card p-3 mb-4" aria-label="Search and filter members">
     <div class="row g-2 align-items-center">
         <div class="col-12 col-md-7">
@@ -222,7 +242,11 @@
     </div>
 </section>
 
-{# Filter No-Results Message #}
+{# Filter No-Results Message   FR-19 backend responsibilities (enforced server-side):
+  - Only authorized club officers can remove a member (optional member.remove_url).
+  - Require non-empty end_reason; preserve membership history by recording ended_at and end_reason.
+  - Never permanently delete membership records.
+#}
 <div id="membersNoResults" class="surface-card empty-state d-none mb-4" role="status" aria-live="polite">
     <span class="app-icon-tile app-tile-blue" aria-hidden="true">
         <i class="bi bi-search"></i>
@@ -232,7 +256,11 @@
     <button type="button" class="btn-app-secondary" data-members-clear>Clear filters</button>
 </div>
 
-{# Section D: Current Members #}
+{# Section D: Current Members   FR-19 backend responsibilities (enforced server-side):
+  - Only authorized club officers can remove a member (optional member.remove_url).
+  - Require non-empty end_reason; preserve membership history by recording ended_at and end_reason.
+  - Never permanently delete membership records.
+#}
 <section class="mb-5" aria-labelledby="current-members-heading">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h2 id="current-members-heading" class="h5 mb-0">Current Members</h2>
@@ -258,7 +286,7 @@
                         <th scope="col">Study Year</th>
                         <th scope="col">Status</th>
                         <th scope="col">Joined</th>
-                        <th scope="col">Profile</th>
+                        <th scope="col">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -297,11 +325,30 @@
                             {% endif %}
                         </td>
                         <td>
-                            {% if member.profile_url and member.profile_url != '#' %}
-                            <a href="{{ member.profile_url }}" class="app-link-inline">View</a>
-                            {% else %}
-                            <span class="text-muted small">&mdash;</span>
-                            {% endif %}
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                {% if member.profile_url and member.profile_url != '#' %}
+                                <a href="{{ member.profile_url }}" class="app-link-inline">View</a>
+                                {% endif %}
+                                {% if member.remove_url and member.remove_url != '#' %}
+                                <button
+                                    type="button"
+                                    class="manage-announcement-action-btn manage-announcement-action-danger"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#removeMemberModal"
+                                    data-remove-member-btn
+                                    data-remove-url="{{ member.remove_url }}"
+                                    data-member-name="{{ m_name }}"
+                                    data-member-uid="{{ m_uid }}">
+                                    <i class="bi bi-person-dash" aria-hidden="true"></i>
+                                    <span>Remove</span>
+                                </button>
+                                {% endif %}
+                                {% if not member.profile_url or member.profile_url == '#' %}
+                                    {% if not member.remove_url or member.remove_url == '#' %}
+                                    <span class="text-muted small">&mdash;</span>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -320,7 +367,11 @@
     {% endif %}
 </section>
 
-{# Section E: Membership History #}
+{# Section E: Membership History   FR-19 backend responsibilities (enforced server-side):
+  - Only authorized club officers can remove a member (optional member.remove_url).
+  - Require non-empty end_reason; preserve membership history by recording ended_at and end_reason.
+  - Never permanently delete membership records.
+#}
 <section aria-labelledby="membership-history-heading">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h2 id="membership-history-heading" class="h5 mb-0">Membership History</h2>
@@ -405,4 +456,47 @@
     </div>
     {% endif %}
 </section>
+
+{# Remove Member Confirmation Modal (FR-19: preserves history with ended_at & end_reason) #}
+<div class="modal fade" id="removeMemberModal" tabindex="-1" aria-labelledby="removeMemberModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="" id="removeMemberForm" novalidate>
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="removeMemberModalLabel">Remove Club Member</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">
+                        Remove <strong id="removeMemberName">this member</strong>
+                        (<span id="removeMemberUid" class="text-muted">ID</span>) from the active club roster?
+                    </p>
+                    <p class="text-muted small mb-3">
+                        This ends the active membership and preserves the record in Membership History.
+                    </p>
+
+                    <div>
+                        <label for="id_remove_member_reason" class="form-label fw-medium">
+                            Reason for Removal <span class="text-danger" aria-hidden="true">*</span>
+                        </label>
+                        <textarea
+                            id="id_remove_member_reason"
+                            name="end_reason"
+                            rows="3"
+                            class="form-control app-form-control"
+                            placeholder="Enter the reason for ending this membership..."
+                            aria-describedby="id_remove_member_reason_client_error"
+                            required></textarea>
+                        <div id="id_remove_member_reason_client_error" class="invalid-feedback d-none" role="alert"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-app-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger" id="removeMemberSubmit" disabled>Confirm Removal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 {% endblock %}

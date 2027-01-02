@@ -41,6 +41,135 @@ const App = {
         this.initOfficerRequests();
         this.initApplicationWithdrawal();
         this.initDirectMemberRegistration();
+        this.initMemberRemoval();
+    },
+
+    /**
+     * Handle FR-19 club member removal confirmation modal with required non-whitespace reason,
+     * same-origin URL validation, and duplicate-submission prevention.
+     */
+    initMemberRemoval() {
+        const modal = document.getElementById('removeMemberModal');
+        const form = document.getElementById('removeMemberForm');
+        const nameEl = document.getElementById('removeMemberName');
+        const uidEl = document.getElementById('removeMemberUid');
+        const reasonInput = document.getElementById('id_remove_member_reason');
+        const reasonError = document.getElementById('id_remove_member_reason_client_error');
+        const submitBtn = document.getElementById('removeMemberSubmit');
+        const removeButtons = document.querySelectorAll('[data-remove-member-btn]');
+
+        if (!modal || !form || !submitBtn) {
+            return;
+        }
+
+        const isValidSameOriginUrl = (rawUrl) => {
+            if (!rawUrl) {
+                return false;
+            }
+            const trimmed = rawUrl.trim();
+            if (!trimmed || trimmed === '#' || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+                return false;
+            }
+            try {
+                const parsed = new URL(trimmed, window.location.href);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                    return false;
+                }
+                return parsed.origin === window.location.origin;
+            } catch (err) {
+                return false;
+            }
+        };
+
+        const clearReasonError = () => {
+            if (reasonInput) {
+                reasonInput.classList.remove('is-invalid');
+                reasonInput.removeAttribute('aria-invalid');
+            }
+            if (reasonError) {
+                reasonError.textContent = '';
+                reasonError.classList.remove('d-block');
+                reasonError.classList.add('d-none');
+            }
+        };
+
+        const resetModal = () => {
+            form.setAttribute('action', '');
+            form.removeAttribute('aria-busy');
+            submitBtn.disabled = true;
+            if (nameEl) {
+                nameEl.textContent = 'this member';
+            }
+            if (uidEl) {
+                uidEl.textContent = 'ID';
+            }
+            if (reasonInput) {
+                reasonInput.value = '';
+            }
+            clearReasonError();
+        };
+
+        let isSubmitting = false;
+        resetModal();
+
+        removeButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const url = btn.getAttribute('data-remove-url') || '';
+                const memberName = (btn.getAttribute('data-member-name') || '').trim() || 'this member';
+                const memberUid = (btn.getAttribute('data-member-uid') || '').trim() || 'Not provided';
+
+                if (isValidSameOriginUrl(url)) {
+                    form.setAttribute('action', url.trim());
+                    submitBtn.disabled = false;
+                    if (nameEl) {
+                        nameEl.textContent = memberName;
+                    }
+                    if (uidEl) {
+                        uidEl.textContent = memberUid;
+                    }
+                } else {
+                    resetModal();
+                }
+            });
+        });
+
+        if (reasonInput) {
+            reasonInput.addEventListener('input', () => {
+                if (reasonInput.value.trim()) {
+                    clearReasonError();
+                }
+            });
+        }
+
+        form.addEventListener('submit', (event) => {
+            const actionUrl = form.getAttribute('action') || '';
+            if (isSubmitting || submitBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
+                event.preventDefault();
+                return;
+            }
+            if (reasonInput && !reasonInput.value.trim()) {
+                event.preventDefault();
+                reasonInput.classList.add('is-invalid');
+                reasonInput.setAttribute('aria-invalid', 'true');
+                if (reasonError) {
+                    reasonError.textContent = 'Please provide a reason for removing this member.';
+                    reasonError.classList.remove('d-none');
+                    reasonError.classList.add('d-block');
+                }
+                reasonInput.focus();
+                return;
+            }
+            isSubmitting = true;
+            form.setAttribute('aria-busy', 'true');
+            window.setTimeout(() => {
+                submitBtn.disabled = true;
+            }, 0);
+        });
+
+        modal.addEventListener('hidden.bs.modal', () => {
+            isSubmitting = false;
+            resetModal();
+        });
     },
 
     /**
