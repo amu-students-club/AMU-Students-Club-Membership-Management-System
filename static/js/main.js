@@ -20,6 +20,7 @@ const App = {
         this.initApplicationReview();
         this.initClubMembersFilter();
         this.initManageEvents();
+        this.initEventForm();
         this.initAttendanceManagement();
         this.initManageAnnouncements();
         this.initManageClubs();
@@ -2813,7 +2814,330 @@ const App = {
     },
 
     /**
-     * Filter club event management cards by title, status, and optional category.
+     * Validate that a URL is a safe same-origin HTTP(S) path or URL.
+     */
+    isValidSameOriginUrl(rawUrl) {
+        if (!rawUrl) {
+            return false;
+        }
+        const trimmed = rawUrl.trim();
+        if (!trimmed || trimmed === '#' || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+            return false;
+        }
+        try {
+            const parsed = new URL(trimmed, window.location.href);
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                return false;
+            }
+            return parsed.origin === window.location.origin;
+        } catch (err) {
+            return false;
+        }
+    },
+
+    /**
+     * Validate FR-21 event create/edit form (lengths, required fields, EAT future start, end > start)
+     * and prevent duplicate submissions.
+     */
+    initEventForm() {
+        const form = document.querySelector('#clubEventForm[data-event-form]');
+        if (!form) {
+            return;
+        }
+
+        const isEdit = form.getAttribute('data-is-edit') === 'true';
+        const titleInput = document.getElementById('id_title');
+        const locationInput = document.getElementById('id_location');
+        const descriptionInput = document.getElementById('id_description');
+        const startsAtInput = document.getElementById('id_starts_at');
+        const endsAtInput = document.getElementById('id_ends_at');
+        const visibilitySelect = document.getElementById('id_visibility');
+        const programSelect = document.getElementById('id_program');
+        const submitBtn = document.getElementById('eventFormSubmitBtn');
+
+        let isSubmitting = false;
+
+        const hasActiveServerError = (field) => {
+            if (!field) {
+                return false;
+            }
+            const serverError = document.getElementById(`${field.id}_error`);
+            return Boolean(serverError && !serverError.classList.contains('d-none') && serverError.textContent.trim() !== '');
+        };
+
+        const setFieldError = (field, message) => {
+            if (!field) {
+                return;
+            }
+            const clientError = document.getElementById(`${field.id}_client_error`);
+            field.classList.add('is-invalid');
+            field.setAttribute('aria-invalid', 'true');
+            if (clientError) {
+                clientError.textContent = message;
+                clientError.classList.remove('d-none');
+                clientError.classList.add('d-block');
+            }
+        };
+
+        const clearClientError = (field) => {
+            if (!field) {
+                return;
+            }
+            const clientError = document.getElementById(`${field.id}_client_error`);
+            if (clientError) {
+                clientError.textContent = '';
+                clientError.classList.remove('d-block');
+                clientError.classList.add('d-none');
+            }
+            if (!hasActiveServerError(field)) {
+                field.classList.remove('is-invalid');
+                field.removeAttribute('aria-invalid');
+            }
+        };
+
+        const clearFieldError = (field) => {
+            if (!field) {
+                return;
+            }
+            const clientError = document.getElementById(`${field.id}_client_error`);
+            const serverError = document.getElementById(`${field.id}_error`);
+            if (clientError) {
+                clientError.textContent = '';
+                clientError.classList.remove('d-block');
+                clientError.classList.add('d-none');
+            }
+            if (serverError) {
+                serverError.textContent = '';
+                serverError.classList.remove('d-block');
+                serverError.classList.add('d-none');
+            }
+            field.classList.remove('is-invalid');
+            field.removeAttribute('aria-invalid');
+        };
+
+        const formatEatDateTimeLocal = (rawValue) => {
+            if (!rawValue) {
+                return '';
+            }
+            const trimmed = rawValue.trim();
+            if (!trimmed) {
+                return '';
+            }
+            if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$/.test(trimmed)) {
+                return trimmed.replace(' ', 'T').slice(0, 16);
+            }
+            const parsedMs = Date.parse(trimmed);
+            if (Number.isNaN(parsedMs)) {
+                return '';
+            }
+            const eatDate = new Date(parsedMs + 3 * 60 * 60 * 1000);
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${eatDate.getUTCFullYear()}-${pad(eatDate.getUTCMonth() + 1)}-${pad(eatDate.getUTCDate())}T${pad(eatDate.getUTCHours())}:${pad(eatDate.getUTCMinutes())}`;
+        };
+
+        [startsAtInput, endsAtInput].forEach((dtInput) => {
+            if (!dtInput || dtInput.value) {
+                return;
+            }
+            const rawInitial = dtInput.getAttribute('data-initial-datetime') || '';
+            const normalized = formatEatDateTimeLocal(rawInitial);
+            if (normalized) {
+                dtInput.value = normalized;
+            }
+        });
+
+        const parseEatDateTime = (rawValue) => {
+            if (!rawValue) {
+                return NaN;
+            }
+            const trimmed = rawValue.trim();
+            if (!trimmed) {
+                return NaN;
+            }
+            const normalized = trimmed.length === 16 ? `${trimmed}:00+03:00` : `${trimmed}+03:00`;
+            return Date.parse(normalized);
+        };
+
+        const bindCounter = (field, maxLen) => {
+            if (!field) {
+                return;
+            }
+            const counter = document.getElementById(`${field.id}_counter`);
+            const update = () => {
+                if (counter) {
+                    counter.textContent = `${field.value.length} / ${maxLen}`;
+                }
+            };
+            update();
+            field.addEventListener('input', update);
+        };
+
+        bindCounter(titleInput, 150);
+        bindCounter(locationInput, 150);
+        bindCounter(descriptionInput, 5000);
+
+        const validateTitle = () => {
+            if (!titleInput) {
+                return true;
+            }
+            const val = titleInput.value.trim();
+            if (!val) {
+                setFieldError(titleInput, 'Please enter an event title.');
+                return false;
+            }
+            if (titleInput.value.length > 150) {
+                setFieldError(titleInput, 'Event title must not exceed 150 characters.');
+                return false;
+            }
+            clearClientError(titleInput);
+            return true;
+        };
+
+        const validateLocation = () => {
+            if (!locationInput) {
+                return true;
+            }
+            const val = locationInput.value.trim();
+            if (!val) {
+                setFieldError(locationInput, 'Please enter an event location.');
+                return false;
+            }
+            if (locationInput.value.length > 150) {
+                setFieldError(locationInput, 'Event location must not exceed 150 characters.');
+                return false;
+            }
+            clearClientError(locationInput);
+            return true;
+        };
+
+        const validateDescription = () => {
+            if (!descriptionInput) {
+                return true;
+            }
+            const val = descriptionInput.value.trim();
+            if (!val) {
+                setFieldError(descriptionInput, 'Please enter an event description.');
+                return false;
+            }
+            if (descriptionInput.value.length > 5000) {
+                setFieldError(descriptionInput, 'Event description must not exceed 5,000 characters.');
+                return false;
+            }
+            clearClientError(descriptionInput);
+            return true;
+        };
+
+        const validateSchedule = () => {
+            let valid = true;
+            const startMs = startsAtInput ? parseEatDateTime(startsAtInput.value) : NaN;
+            const endMs = endsAtInput ? parseEatDateTime(endsAtInput.value) : NaN;
+
+            if (startsAtInput) {
+                if (!startsAtInput.value.trim() || Number.isNaN(startMs)) {
+                    setFieldError(startsAtInput, 'Please select a valid start date and time (East Africa Time).');
+                    valid = false;
+                } else if (!isEdit && startMs <= Date.now()) {
+                    setFieldError(startsAtInput, 'Start date and time must be in the future (East Africa Time).');
+                    valid = false;
+                } else {
+                    clearClientError(startsAtInput);
+                }
+            }
+
+            if (endsAtInput) {
+                if (!endsAtInput.value.trim() || Number.isNaN(endMs)) {
+                    setFieldError(endsAtInput, 'Please select a valid end date and time (East Africa Time).');
+                    valid = false;
+                } else if (!Number.isNaN(startMs) && endMs <= startMs) {
+                    setFieldError(endsAtInput, 'End date and time must be after the start date and time.');
+                    valid = false;
+                } else {
+                    clearClientError(endsAtInput);
+                }
+            }
+
+            return valid;
+        };
+
+        const validateVisibility = () => {
+            if (!visibilitySelect) {
+                return true;
+            }
+            const val = visibilitySelect.value.trim();
+            if (!val) {
+                setFieldError(visibilitySelect, 'Please select an event visibility.');
+                return false;
+            }
+            clearClientError(visibilitySelect);
+            return true;
+        };
+
+        if (titleInput) {
+            titleInput.addEventListener('input', () => clearFieldError(titleInput));
+        }
+        if (locationInput) {
+            locationInput.addEventListener('input', () => clearFieldError(locationInput));
+        }
+        if (descriptionInput) {
+            descriptionInput.addEventListener('input', () => clearFieldError(descriptionInput));
+        }
+        if (startsAtInput) {
+            startsAtInput.addEventListener('input', () => clearFieldError(startsAtInput));
+            startsAtInput.addEventListener('change', () => {
+                clearFieldError(startsAtInput);
+                validateSchedule();
+            });
+        }
+        if (endsAtInput) {
+            endsAtInput.addEventListener('input', () => clearFieldError(endsAtInput));
+            endsAtInput.addEventListener('change', () => {
+                clearFieldError(endsAtInput);
+                validateSchedule();
+            });
+        }
+        if (visibilitySelect) {
+            visibilitySelect.addEventListener('change', () => {
+                clearFieldError(visibilitySelect);
+                validateVisibility();
+            });
+        }
+        if (programSelect) {
+            programSelect.addEventListener('change', () => clearFieldError(programSelect));
+        }
+
+        form.addEventListener('submit', (event) => {
+            if (isSubmitting) {
+                event.preventDefault();
+                return;
+            }
+
+            const checks = [
+                { ok: validateTitle(), field: titleInput },
+                { ok: validateLocation(), field: locationInput },
+                { ok: validateDescription(), field: descriptionInput },
+                { ok: validateSchedule(), field: startsAtInput && startsAtInput.classList.contains('is-invalid') ? startsAtInput : endsAtInput },
+                { ok: validateVisibility(), field: visibilitySelect }
+            ];
+
+            const firstFailed = checks.find((item) => !item.ok);
+            if (firstFailed) {
+                event.preventDefault();
+                if (firstFailed.field) {
+                    firstFailed.field.focus();
+                }
+                return;
+            }
+
+            isSubmitting = true;
+            if (submitBtn) {
+                submitBtn.disabled = true;
+            }
+        });
+    },
+
+    /**
+     * Filter club event management cards by title, status, and optional category,
+     * and handle FR-21 event cancellation modal with CSRF POST and duplicate-submission guard.
      */
     initManageEvents() {
         const searchInput = document.querySelector('[data-manage-events-search]');
@@ -2823,64 +3147,117 @@ const App = {
         const items = Array.from(document.querySelectorAll('[data-manage-event-item]'));
         const noResults = document.getElementById('manageEventsNoResults');
 
-        if ((!searchInput && !statusSelect && !categorySelect) || !items.length) {
-            return;
+        if ((searchInput || statusSelect || categorySelect) && items.length) {
+            const filterEvents = () => {
+                const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                const status = statusSelect ? statusSelect.value.toLowerCase() : 'all';
+                const category = categorySelect ? categorySelect.value.toLowerCase() : 'all';
+                let visibleCount = 0;
+
+                items.forEach((item) => {
+                    const title = (item.getAttribute('data-event-title') || '').toLowerCase();
+                    const itemStatus = (item.getAttribute('data-event-status') || '').toLowerCase();
+                    const itemCategory = (item.getAttribute('data-event-category') || '').toLowerCase();
+
+                    const matchesQuery = !query || title.includes(query);
+                    const matchesStatus = status === 'all' || itemStatus === status;
+                    const matchesCategory = category === 'all' || itemCategory === category;
+                    const visible = matchesQuery && matchesStatus && matchesCategory;
+
+                    item.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+                });
+
+                if (noResults) {
+                    noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+                }
+            };
+
+            if (searchInput) {
+                searchInput.addEventListener('input', filterEvents);
+            }
+            if (statusSelect) {
+                statusSelect.addEventListener('change', filterEvents);
+            }
+            if (categorySelect) {
+                categorySelect.addEventListener('change', filterEvents);
+            }
+
+            clearButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (searchInput) {
+                        searchInput.value = '';
+                    }
+                    if (statusSelect) {
+                        statusSelect.value = 'all';
+                    }
+                    if (categorySelect) {
+                        categorySelect.value = 'all';
+                    }
+                    filterEvents();
+                    if (searchInput) {
+                        searchInput.focus();
+                    }
+                });
+            });
         }
 
-        const filterEvents = () => {
-            const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
-            const status = statusSelect ? statusSelect.value.toLowerCase() : 'all';
-            const category = categorySelect ? categorySelect.value.toLowerCase() : 'all';
-            let visibleCount = 0;
+        const cancelModal = document.getElementById('cancelEventModal');
+        const cancelForm = document.getElementById('cancelEventForm');
+        const cancelTitleEl = document.getElementById('cancelEventTitle');
+        const cancelSubmitBtn = document.getElementById('cancelEventSubmit');
+        const cancelButtons = document.querySelectorAll('[data-cancel-event-btn]');
+        const defaultCancelTitle = 'this event';
+        let isCancelling = false;
 
-            items.forEach((item) => {
-                const title = (item.getAttribute('data-event-title') || '').toLowerCase();
-                const itemStatus = (item.getAttribute('data-event-status') || '').toLowerCase();
-                const itemCategory = (item.getAttribute('data-event-category') || '').toLowerCase();
-
-                const matchesQuery = !query || title.includes(query);
-                const matchesStatus = status === 'all' || itemStatus === status;
-                const matchesCategory = category === 'all' || itemCategory === category;
-                const visible = matchesQuery && matchesStatus && matchesCategory;
-
-                item.classList.toggle('d-none', !visible);
-                if (visible) {
-                    visibleCount += 1;
-                }
-            });
-
-            if (noResults) {
-                noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+        const resetCancelModal = () => {
+            isCancelling = false;
+            if (cancelForm) {
+                cancelForm.setAttribute('action', '');
+            }
+            if (cancelSubmitBtn) {
+                cancelSubmitBtn.disabled = true;
+            }
+            if (cancelTitleEl) {
+                cancelTitleEl.textContent = defaultCancelTitle;
             }
         };
 
-        if (searchInput) {
-            searchInput.addEventListener('input', filterEvents);
-        }
-        if (statusSelect) {
-            statusSelect.addEventListener('change', filterEvents);
-        }
-        if (categorySelect) {
-            categorySelect.addEventListener('change', filterEvents);
-        }
+        if (cancelModal && cancelForm && cancelSubmitBtn) {
+            resetCancelModal();
 
-        clearButtons.forEach((btn) => {
-            btn.addEventListener('click', () => {
-                if (searchInput) {
-                    searchInput.value = '';
-                }
-                if (statusSelect) {
-                    statusSelect.value = 'all';
-                }
-                if (categorySelect) {
-                    categorySelect.value = 'all';
-                }
-                filterEvents();
-                if (searchInput) {
-                    searchInput.focus();
-                }
+            cancelButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const url = btn.getAttribute('data-cancel-url') || '';
+                    const title = (btn.getAttribute('data-event-title') || '').trim() || defaultCancelTitle;
+
+                    if (this.isValidSameOriginUrl(url)) {
+                        isCancelling = false;
+                        cancelForm.setAttribute('action', url.trim());
+                        cancelSubmitBtn.disabled = false;
+                        if (cancelTitleEl) {
+                            cancelTitleEl.textContent = title;
+                        }
+                    } else {
+                        resetCancelModal();
+                    }
+                });
             });
-        });
+
+            cancelForm.addEventListener('submit', (event) => {
+                const actionUrl = cancelForm.getAttribute('action') || '';
+                if (isCancelling || cancelSubmitBtn.disabled || !this.isValidSameOriginUrl(actionUrl)) {
+                    event.preventDefault();
+                    return;
+                }
+                isCancelling = true;
+                cancelSubmitBtn.disabled = true;
+            });
+
+            cancelModal.addEventListener('hidden.bs.modal', resetCancelModal);
+        }
     },
 
     /**

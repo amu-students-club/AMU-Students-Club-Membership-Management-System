@@ -215,7 +215,7 @@
                     {% endif %}
                 </div>
 
-                {% if event.location or event.edit_url or event.detail_url %}
+                {% if event.location or event.edit_url or event.detail_url or event.cancel_url %}
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
                     {% if event.location %}
                     <span class="text-muted small min-w-0 text-break">
@@ -226,11 +226,24 @@
                     {% endif %}
 
                     <div class="d-flex flex-wrap align-items-center gap-3 flex-shrink-0">
-                        {% if event.edit_url and event.edit_url != '#' %}
+                        {% if event.edit_url and event.edit_url != '#' and ev_status_key|lower != 'cancelled' %}
                         <a href="{{ event.edit_url }}" class="app-link-inline">
                             <i class="bi bi-pencil-square" aria-hidden="true"></i>
                             <span>Edit Event</span>
                         </a>
+                        {% endif %}
+                        {% if event.can_cancel and not event.has_started and ev_status_key|lower != 'cancelled' and ev_status_key|lower != 'completed' and ev_status_key|lower != 'ongoing' and event.cancel_url and event.cancel_url != '#' %}
+                        <button
+                            type="button"
+                            class="manage-announcement-action-btn manage-announcement-action-danger"
+                            data-bs-toggle="modal"
+                            data-bs-target="#cancelEventModal"
+                            data-cancel-event-btn
+                            data-cancel-url="{{ event.cancel_url }}"
+                            data-event-title="{{ ev_title }}">
+                            <i class="bi bi-x-circle" aria-hidden="true"></i>
+                            <span>Cancel Event</span>
+                        </button>
                         {% endif %}
                         {% if event.detail_url and event.detail_url != '#' %}
                         <a href="{{ event.detail_url }}" class="app-link-inline">
@@ -268,4 +281,31 @@
         <button type="button" class="btn-app-secondary" data-manage-events-clear>Clear filters</button>
     </div>
 </section>
+
+{# Cancel Event Confirmation Modal (submits POST form with CSRF token) #}
+<div class="modal fade" id="cancelEventModal" tabindex="-1" aria-labelledby="cancelEventModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="" id="cancelEventForm">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="cancelEventModalLabel">Cancel Event</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">
+                        Are you sure you want to cancel <strong id="cancelEventTitle">this event</strong>?
+                    </p>
+                    <p class="text-muted small mb-0">
+                        Event cancellation cannot be undone through the normal workflow. Cancelled events remain visible in the event list marked as Cancelled.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-app-secondary" data-bs-dismiss="modal">Keep Event</button>
+                    <button type="submit" class="btn btn-danger" id="cancelEventSubmit" disabled>Cancel Event</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 {% endblock %}

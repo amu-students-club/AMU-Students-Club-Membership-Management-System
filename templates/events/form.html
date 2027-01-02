@@ -1,0 +1,317 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}{% if is_edit %}Edit Event{% else %}Create Event{% endif %} | AMU Students Club Membership Management System{% endblock %}
+
+{% block dashboard_content %}
+{#
+  Club Event Create / Edit Form (SRS v3.0, FR-21)
+
+  Expected Django context contract:
+  - form: Django Form or ModelForm (unbound on initial GET, bound on POST errors)
+  - is_edit: boolean (False = Create Event, True = Edit Event)
+  - event: existing event instance when is_edit is True (optional fallback for prepopulation)
+  - club / selected_club: optional club object or name
+  - programs: optional iterable of club programs (fallback if form.program.field.choices is not provided)
+  - form_action_url: optional POST endpoint URL (rendered only when provided and != '#')
+  - cancel_url, events_url, dashboard_url: optional navigation URLs (rendered only when != '#')
+  - active_page: 'events' or 'manage_events'
+
+  Backend responsibilities (must be enforced server-side):
+  - Enforce officer permissions for the club.
+  - Validate title (<= 150 chars), description (<= 5,000 chars), location (<= 150 chars).
+  - Validate starts_at and ends_at in East Africa Time (Africa/Addis_Ababa, UTC+03:00):
+    starts_at must be in the future on create, and ends_at must be after starts_at.
+  - Validate visibility ('public' or 'members') and that optional program belongs to the same club.
+#}
+
+{# Header #}
+<div class="dashboard-page-header">
+    <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h1 class="page-title mb-0">{% if is_edit %}Edit Event{% else %}Create Event{% endif %}</h1>
+            {% if club or selected_club %}
+            <span class="app-status-badge app-status-brand">{% firstof club.name selected_club.name selected_club club %}</span>
+            {% endif %}
+            {% if is_edit %}
+            <span class="app-status-badge app-status-info">Editing existing event</span>
+            {% endif %}
+        </div>
+        <p class="text-muted mb-0">
+            {% if is_edit %}
+            Update schedule, location, visibility, or program details for {% firstof event.title event.name 'this club event' %}.
+            {% else %}
+            Schedule a new club event and set its visibility and timing in East Africa Time (EAT).
+            {% endif %}
+        </p>
+    </div>
+
+    {% firstof events_url cancel_url dashboard_url '' as back_url %}
+    {% if back_url and back_url != '#' %}
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="{{ back_url }}" class="btn-app-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Back to Manage Events</span>
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} mb-4" role="alert">
+        {{ message }}
+    </div>
+    {% endfor %}
+{% endif %}
+
+{% if form.non_field_errors %}
+<div class="alert alert-danger mb-4" role="alert">
+    {% for error in form.non_field_errors %}
+    <div>{{ error }}</div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<form
+    method="post"
+    {% if form_action_url and form_action_url != '#' %}action="{{ form_action_url }}"{% endif %}
+    id="clubEventForm"
+    data-event-form
+    data-is-edit="{% if is_edit %}true{% else %}false{% endif %}"
+    novalidate>
+    {% csrf_token %}
+
+    {# Section 1: Event Details #}
+    <section class="surface-card p-4 mb-4" aria-labelledby="eventDetailsHeading">
+        <h2 class="h5 mb-1" id="eventDetailsHeading">Event Details</h2>
+        <p class="text-muted small mb-4">Provide a clear title, location, and description for students and club members.</p>
+
+        <div class="row g-3">
+            <div class="col-12 col-lg-7">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                    <label for="id_title" class="form-label fw-medium mb-0">
+                        Event Title <span class="text-danger" aria-hidden="true">*</span>
+                    </label>
+                    <span id="id_title_counter" class="text-muted small fw-medium" aria-live="polite">0 / 150</span>
+                </div>
+                <input
+                    type="text"
+                    id="id_title"
+                    name="title"
+                    maxlength="150"
+                    class="form-control app-form-control {% if form.title.errors %}is-invalid{% endif %}"
+                    value="{% if form.is_bound %}{{ form.title.value|default:'' }}{% else %}{% firstof form.title.value event.title event.name '' %}{% endif %}"
+                    placeholder="e.g., Annual Tech Innovation Workshop"
+                    aria-describedby="id_title_help id_title_client_error{% if form.title.errors %} id_title_error{% endif %}"
+                    {% if form.title.errors %}aria-invalid="true"{% endif %}
+                    required>
+                <div id="id_title_help" class="form-text">Maximum 150 characters.</div>
+                <div id="id_title_client_error" class="invalid-feedback d-none" role="alert"></div>
+                {% if form.title.errors %}
+                <div id="id_title_error" class="invalid-feedback d-block">
+                    {% for error in form.title.errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-12 col-lg-5">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                    <label for="id_location" class="form-label fw-medium mb-0">
+                        Location <span class="text-danger" aria-hidden="true">*</span>
+                    </label>
+                    <span id="id_location_counter" class="text-muted small fw-medium" aria-live="polite">0 / 150</span>
+                </div>
+                <input
+                    type="text"
+                    id="id_location"
+                    name="location"
+                    maxlength="150"
+                    class="form-control app-form-control {% if form.location.errors %}is-invalid{% endif %}"
+                    value="{% if form.is_bound %}{{ form.location.value|default:'' }}{% else %}{% firstof form.location.value event.location '' %}{% endif %}"
+                    placeholder="e.g., Main Campus Auditorium, Room 204"
+                    aria-describedby="id_location_help id_location_client_error{% if form.location.errors %} id_location_error{% endif %}"
+                    {% if form.location.errors %}aria-invalid="true"{% endif %}
+                    required>
+                <div id="id_location_help" class="form-text">Maximum 150 characters.</div>
+                <div id="id_location_client_error" class="invalid-feedback d-none" role="alert"></div>
+                {% if form.location.errors %}
+                <div id="id_location_error" class="invalid-feedback d-block">
+                    {% for error in form.location.errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                    <label for="id_description" class="form-label fw-medium mb-0">
+                        Description <span class="text-danger" aria-hidden="true">*</span>
+                    </label>
+                    <span id="id_description_counter" class="text-muted small fw-medium" aria-live="polite">0 / 5000</span>
+                </div>
+                <textarea
+                    id="id_description"
+                    name="description"
+                    rows="5"
+                    maxlength="5000"
+                    class="form-control app-form-control {% if form.description.errors %}is-invalid{% endif %}"
+                    placeholder="Describe the event purpose, agenda, and who should attend."
+                    aria-describedby="id_description_help id_description_client_error{% if form.description.errors %} id_description_error{% endif %}"
+                    {% if form.description.errors %}aria-invalid="true"{% endif %}
+                    required>{% if form.is_bound %}{{ form.description.value|default:'' }}{% else %}{% firstof form.description.value event.description event.short_description '' %}{% endif %}</textarea>
+                <div id="id_description_help" class="form-text">Maximum 5,000 characters.</div>
+                <div id="id_description_client_error" class="invalid-feedback d-none" role="alert"></div>
+                {% if form.description.errors %}
+                <div id="id_description_error" class="invalid-feedback d-block">
+                    {% for error in form.description.errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    {# Section 2: Schedule & Visibility #}
+    <section class="surface-card p-4 mb-4" aria-labelledby="eventScheduleHeading">
+        <h2 class="h5 mb-1" id="eventScheduleHeading">Schedule &amp; Visibility</h2>
+        <p class="text-muted small mb-4">
+            All event times use <strong>East Africa Time (EAT, UTC+03:00)</strong>.
+            {% if not is_edit %}Start time must be in the future.{% endif %}
+        </p>
+
+        <div class="row g-3">
+            <div class="col-12 col-md-6">
+                <label for="id_starts_at" class="form-label fw-medium">
+                    Starts At (EAT) <span class="text-danger" aria-hidden="true">*</span>
+                </label>
+                {% firstof form.starts_at.value event.starts_at '' as raw_starts_at %}
+                <input
+                    type="datetime-local"
+                    id="id_starts_at"
+                    name="starts_at"
+                    class="form-control app-form-control {% if form.starts_at.errors %}is-invalid{% endif %}"
+                    value="{% if form.is_bound %}{% if form.starts_at.value|date:'Y-m-d\TH:i' %}{{ form.starts_at.value|date:'Y-m-d\TH:i' }}{% else %}{{ form.starts_at.value|default:'' }}{% endif %}{% elif raw_starts_at %}{% if raw_starts_at|date:'Y-m-d\TH:i' %}{{ raw_starts_at|date:'Y-m-d\TH:i' }}{% else %}{{ raw_starts_at }}{% endif %}{% endif %}"
+                    data-initial-datetime="{% if form.is_bound %}{% if form.starts_at.value|date:'c' %}{{ form.starts_at.value|date:'c' }}{% else %}{{ form.starts_at.value|default:'' }}{% endif %}{% elif raw_starts_at %}{% if raw_starts_at|date:'c' %}{{ raw_starts_at|date:'c' }}{% else %}{{ raw_starts_at }}{% endif %}{% endif %}"
+                    aria-describedby="id_starts_at_help id_starts_at_client_error{% if form.starts_at.errors %} id_starts_at_error{% endif %}"
+                    {% if form.starts_at.errors %}aria-invalid="true"{% endif %}
+                    required>
+                <div id="id_starts_at_help" class="form-text">
+                    {% if is_edit %}East Africa Time (UTC+03:00).{% else %}Must be in the future (East Africa Time, UTC+03:00).{% endif %}
+                </div>
+                <div id="id_starts_at_client_error" class="invalid-feedback d-none" role="alert"></div>
+                {% if form.starts_at.errors %}
+                <div id="id_starts_at_error" class="invalid-feedback d-block">
+                    {% for error in form.starts_at.errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-12 col-md-6">
+                <label for="id_ends_at" class="form-label fw-medium">
+                    Ends At (EAT) <span class="text-danger" aria-hidden="true">*</span>
+                </label>
+                {% firstof form.ends_at.value event.ends_at '' as raw_ends_at %}
+                <input
+                    type="datetime-local"
+                    id="id_ends_at"
+                    name="ends_at"
+                    class="form-control app-form-control {% if form.ends_at.errors %}is-invalid{% endif %}"
+                    value="{% if form.is_bound %}{% if form.ends_at.value|date:'Y-m-d\TH:i' %}{{ form.ends_at.value|date:'Y-m-d\TH:i' }}{% else %}{{ form.ends_at.value|default:'' }}{% endif %}{% elif raw_ends_at %}{% if raw_ends_at|date:'Y-m-d\TH:i' %}{{ raw_ends_at|date:'Y-m-d\TH:i' }}{% else %}{{ raw_ends_at }}{% endif %}{% endif %}"
+                    data-initial-datetime="{% if form.is_bound %}{% if form.ends_at.value|date:'c' %}{{ form.ends_at.value|date:'c' }}{% else %}{{ form.ends_at.value|default:'' }}{% endif %}{% elif raw_ends_at %}{% if raw_ends_at|date:'c' %}{{ raw_ends_at|date:'c' }}{% else %}{{ raw_ends_at }}{% endif %}{% endif %}"
+                    aria-describedby="id_ends_at_help id_ends_at_client_error{% if form.ends_at.errors %} id_ends_at_error{% endif %}"
+                    {% if form.ends_at.errors %}aria-invalid="true"{% endif %}
+                    required>
+                <div id="id_ends_at_help" class="form-text">Must be after the start date and time.</div>
+                <div id="id_ends_at_client_error" class="invalid-feedback d-none" role="alert"></div>
+                {% if form.ends_at.errors %}
+                <div id="id_ends_at_error" class="invalid-feedback d-block">
+                    {% for error in form.ends_at.errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-12 col-md-6">
+                <label for="id_visibility" class="form-label fw-medium">
+                    Visibility <span class="text-danger" aria-hidden="true">*</span>
+                </label>
+                {% if form.is_bound %}
+                    {% firstof form.visibility.value '' as selected_visibility %}
+                {% else %}
+                    {% firstof form.visibility.value event.visibility '' as selected_visibility %}
+                {% endif %}
+                <select
+                    id="id_visibility"
+                    name="visibility"
+                    class="form-select app-form-control {% if form.visibility.errors %}is-invalid{% endif %}"
+                    aria-describedby="id_visibility_help id_visibility_client_error{% if form.visibility.errors %} id_visibility_error{% endif %}"
+                    {% if form.visibility.errors %}aria-invalid="true"{% endif %}
+                    required>
+                    <option value="" disabled {% if not selected_visibility %}selected{% endif %}>Select visibility</option>
+                    {% if form.visibility.field.choices %}
+                        {% for value, label in form.visibility.field.choices %}
+                            {% if value %}
+                            <option value="{{ value }}" {% if selected_visibility|stringformat:'s' == value|stringformat:'s' %}selected{% endif %}>{{ label }}</option>
+                            {% endif %}
+                        {% endfor %}
+                    {% else %}
+                        <option value="public" {% if selected_visibility == 'public' %}selected{% endif %}>Public (visible on campus &amp; public club page)</option>
+                        <option value="members" {% if selected_visibility == 'members' %}selected{% endif %}>Members only (visible to active club members)</option>
+                    {% endif %}
+                </select>
+                <div id="id_visibility_help" class="form-text">Choose whether the event is open to the public or limited to club members.</div>
+                <div id="id_visibility_client_error" class="invalid-feedback d-none" role="alert"></div>
+                {% if form.visibility.errors %}
+                <div id="id_visibility_error" class="invalid-feedback d-block">
+                    {% for error in form.visibility.errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-12 col-md-6">
+                <label for="id_program" class="form-label fw-medium">Program (Optional)</label>
+                {% if form.is_bound %}
+                    {% firstof form.program.value '' as selected_program %}
+                {% else %}
+                    {% firstof form.program.value event.program_id event.program.id '' as selected_program %}
+                {% endif %}
+                <select
+                    id="id_program"
+                    name="program"
+                    class="form-select app-form-control {% if form.program.errors %}is-invalid{% endif %}"
+                    aria-describedby="id_program_help{% if form.program.errors %} id_program_error{% endif %}"
+                    {% if form.program.errors %}aria-invalid="true"{% endif %}>
+                    <option value="">No specific program (optional)</option>
+                    {% if form.program.field.choices %}
+                        {% for value, label in form.program.field.choices %}
+                            {% if value %}
+                            <option value="{{ value }}" {% if selected_program|stringformat:'s' == value|stringformat:'s' %}selected{% endif %}>{{ label }}</option>
+                            {% endif %}
+                        {% endfor %}
+                    {% elif programs %}
+                        {% for prog in programs %}
+                        <option value="{{ prog.pk|default:prog.id }}" {% if selected_program|stringformat:'s' == prog.pk|stringformat:'s' or selected_program|stringformat:'s' == prog.id|stringformat:'s' %}selected{% endif %}>
+                            {% firstof prog.title prog.name prog %}
+                        </option>
+                        {% endfor %}
+                    {% endif %}
+                </select>
+                <div id="id_program_help" class="form-text">Optionally link this event to an existing program of this club.</div>
+                {% if form.program.errors %}
+                <div id="id_program_error" class="invalid-feedback d-block">
+                    {% for error in form.program.errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+        {% firstof cancel_url events_url dashboard_url '' as form_cancel_url %}
+        {% if form_cancel_url and form_cancel_url != '#' %}
+        <a href="{{ form_cancel_url }}" class="btn-app-secondary">Cancel</a>
+        {% endif %}
+        <button type="submit" class="btn-app-primary" id="eventFormSubmitBtn">
+            <i class="bi bi-check-lg" aria-hidden="true"></i>
+            <span>{% if is_edit %}Save Changes{% else %}Create Event{% endif %}</span>
+        </button>
+    </div>
+</form>
+{% endblock %}
