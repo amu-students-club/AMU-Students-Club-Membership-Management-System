@@ -39,6 +39,90 @@ const App = {
         this.initPasswordChange();
         this.initProfileEdit();
         this.initOfficerRequests();
+        this.initApplicationWithdrawal();
+    },
+
+    /**
+     * Handle pending membership application withdrawal confirmation modal
+     * with same-origin URL validation and duplicate-submission protection.
+     */
+    initApplicationWithdrawal() {
+        const modal = document.getElementById('withdrawApplicationModal');
+        const form = document.getElementById('withdrawApplicationForm');
+        const clubNameEl = document.getElementById('withdrawApplicationClubName');
+        const submitBtn = document.getElementById('withdrawApplicationSubmit');
+        const withdrawButtons = document.querySelectorAll('[data-withdraw-btn]');
+        const defaultClubName = 'this club';
+
+        if (!modal || !form || !submitBtn) {
+            return;
+        }
+
+        const isValidSameOriginUrl = (rawUrl) => {
+            if (!rawUrl) {
+                return false;
+            }
+            const trimmed = rawUrl.trim();
+            if (!trimmed || trimmed === '#' || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+                return false;
+            }
+            try {
+                const parsed = new URL(trimmed, window.location.href);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                    return false;
+                }
+                return parsed.origin === window.location.origin;
+            } catch (err) {
+                return false;
+            }
+        };
+
+        const resetModal = () => {
+            form.setAttribute('action', '');
+            form.removeAttribute('aria-busy');
+            submitBtn.disabled = true;
+            if (clubNameEl) {
+                clubNameEl.textContent = defaultClubName;
+            }
+        };
+
+        let isSubmitting = false;
+        resetModal();
+
+        withdrawButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const url = btn.getAttribute('data-withdraw-url') || '';
+                const clubName = (btn.getAttribute('data-club-name') || '').trim() || defaultClubName;
+
+                if (isValidSameOriginUrl(url)) {
+                    form.setAttribute('action', url.trim());
+                    submitBtn.disabled = false;
+                    if (clubNameEl) {
+                        clubNameEl.textContent = clubName;
+                    }
+                } else {
+                    resetModal();
+                }
+            });
+        });
+
+        form.addEventListener('submit', (event) => {
+            const actionUrl = form.getAttribute('action') || '';
+            if (isSubmitting || submitBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
+                event.preventDefault();
+                return;
+            }
+            isSubmitting = true;
+            form.setAttribute('aria-busy', 'true');
+            window.setTimeout(() => {
+                submitBtn.disabled = true;
+            }, 0);
+        });
+
+        modal.addEventListener('hidden.bs.modal', () => {
+            isSubmitting = false;
+            resetModal();
+        });
     },
 
     /**
