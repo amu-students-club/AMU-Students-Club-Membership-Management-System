@@ -1,0 +1,336 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Account Status | AMU Students Club Membership Management System{% endblock %}
+
+{% block layout %}
+{#
+  Account Status and Rejected Registration Resubmission (SRS v3.0, FR-05)
+  Route: /status/
+
+  Confirmed context contract:
+  - account: authenticated student account object with:
+      verification_status / status ('pending', 'rejected', etc.)
+      rejection_reason (for rejected accounts)
+      full_name, university_id, email, department, study_year
+  - form: Django Form or ModelForm for correcting rejected registration details
+          (full_name, university_id, email, department, study_year, id_photo, optional consent)
+
+  Optional navigation URLs (rendered only when provided and != '#'):
+  - login_url, home_url, logout_url, form_action_url, privacy_notice_url
+
+  Backend responsibilities:
+  - Authenticate current account and restrict access to the owner.
+  - Allow correction/resubmission only for 'rejected' accounts.
+  - Independently validate all fields, re-encode/validate replacement id_photo (JPG/PNG <= 2 MB),
+    transition status back to 'pending', preserve account history, log audit event, and notify System Admin.
+#}
+
+{% include 'components/public_navbar.html' %}
+
+<main id="main-content" class="app-main py-4 py-md-5" tabindex="-1">
+    <div class="container" style="max-width: 48rem;">
+        {# Header #}
+        <div class="dashboard-page-header mb-4">
+            <div class="d-flex align-items-center gap-3">
+                <span class="app-brand-mark d-inline-flex align-items-center justify-content-center">
+                    <img src="{% static 'images/amu-logo.jpg' %}" alt="Arba Minch University logo" class="app-brand-logo">
+                </span>
+                <div class="min-w-0">
+                    <h1 class="page-title mb-1">Account Status</h1>
+                    <p class="text-muted mb-0">Arba Minch University Student Clubs Portal</p>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                {% if login_url and login_url != '#' %}
+                <a href="{{ login_url }}" class="btn-app-secondary">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                    <span>Back to Sign In</span>
+                </a>
+                {% endif %}
+                {% if logout_url and logout_url != '#' %}
+                <a href="{{ logout_url }}" class="btn-app-secondary">Sign Out</a>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if messages %}
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} mb-4" role="alert">
+                {{ message }}
+            </div>
+            {% endfor %}
+        {% endif %}
+
+        {% firstof account.verification_status account.status '' as acct_status %}
+
+        {% if acct_status|lower == 'pending' %}
+        {# State A: Pending Account #}
+        <section class="surface-card p-4 p-md-5" aria-labelledby="pendingStatusHeading">
+            <div class="d-flex align-items-start gap-3 mb-3">
+                <span class="app-icon-tile app-tile-amber" aria-hidden="true">
+                    <i class="bi bi-hourglass-split"></i>
+                </span>
+                <div class="min-w-0">
+                    <span class="app-status-badge app-status-warning mb-2">
+                        <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Pending Verification
+                    </span>
+                    <h2 class="h4 mb-2" id="pendingStatusHeading">Your registration is awaiting verification</h2>
+                    <p class="text-muted mb-0">
+                        A System Administrator must review your submitted registration details and university ID photo before your account is activated. You will be able to apply for student clubs once your registration is approved.
+                    </p>
+                </div>
+            </div>
+
+            {% if account.full_name or account.university_id or account.email %}
+            <div class="pt-3 mt-4 border-top">
+                <h3 class="h6 mb-3">Submitted Account Summary</h3>
+                <dl class="row g-2 small mb-0">
+                    {% if account.full_name %}
+                    <dt class="col-sm-4 text-muted fw-medium">Full Name</dt>
+                    <dd class="col-sm-8 text-ink text-break mb-1">{{ account.full_name }}</dd>
+                    {% endif %}
+                    {% if account.university_id %}
+                    <dt class="col-sm-4 text-muted fw-medium">University ID</dt>
+                    <dd class="col-sm-8 text-ink fw-semibold text-break mb-1">{{ account.university_id }}</dd>
+                    {% endif %}
+                    {% if account.email %}
+                    <dt class="col-sm-4 text-muted fw-medium">University Email</dt>
+                    <dd class="col-sm-8 text-ink text-break mb-0">{{ account.email }}</dd>
+                    {% endif %}
+                </dl>
+            </div>
+            {% endif %}
+        </section>
+
+        {% elif acct_status|lower == 'rejected' %}
+        {# State B: Rejected Account #}
+        <section class="surface-card p-4 p-md-5 mb-4" aria-labelledby="rejectedStatusHeading">
+            <div class="d-flex align-items-start gap-3 mb-3">
+                <span class="app-icon-tile app-tile-brand" aria-hidden="true">
+                    <i class="bi bi-exclamation-triangle"></i>
+                </span>
+                <div class="min-w-0">
+                    <span class="app-status-badge app-status-danger mb-2">
+                        <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Rejected
+                    </span>
+                    <h2 class="h4 mb-2" id="rejectedStatusHeading">Your registration requires correction</h2>
+                    <p class="text-muted mb-0">
+                        Please review the administrator's reason below, update your registration details and ID photo, and resubmit. Successful resubmission returns your account to pending verification.
+                    </p>
+                </div>
+            </div>
+
+            {% if account.rejection_reason %}
+            <div class="membership-reason-box mt-3">
+                <div class="small fw-semibold text-ink mb-1">Administrator Rejection Reason</div>
+                <p class="text-muted small mb-0">{{ account.rejection_reason }}</p>
+            </div>
+            {% endif %}
+        </section>
+
+        {% if form %}
+        <section class="surface-card p-4 p-md-5" aria-labelledby="correctionFormHeading">
+            <h2 class="h5 mb-1" id="correctionFormHeading">Correct &amp; Resubmit Registration</h2>
+            <p class="text-muted small mb-4">
+                Update the required information below and upload a clear replacement university ID photo.
+            </p>
+
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger mb-4" role="alert">
+                {% for error in form.non_field_errors %}
+                <div>{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <form
+                method="post"
+                {% if form_action_url and form_action_url != '#' %}action="{{ form_action_url }}"{% endif %}
+                enctype="multipart/form-data"
+                data-status-resubmit-form>
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label for="id_full_name" class="form-label fw-medium">Full name</label>
+                    <input
+                        type="text"
+                        class="form-control app-form-control {% if form.full_name.errors %}is-invalid{% endif %}"
+                        id="id_full_name"
+                        name="full_name"
+                        value="{% if form.is_bound %}{{ form.full_name.value|default:'' }}{% else %}{% firstof form.full_name.value account.full_name '' %}{% endif %}"
+                        minlength="3"
+                        maxlength="150"
+                        autocomplete="name"
+                        {% if form.full_name.errors %}aria-describedby="id_full_name_error" aria-invalid="true"{% endif %}
+                        required>
+                    {% if form.full_name.errors %}
+                    <div id="id_full_name_error" class="invalid-feedback d-block">
+                        {% for error in form.full_name.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_university_id" class="form-label fw-medium">University ID</label>
+                    <input
+                        type="text"
+                        class="form-control app-form-control {% if form.university_id.errors %}is-invalid{% endif %}"
+                        id="id_university_id"
+                        name="university_id"
+                        value="{% if form.is_bound %}{{ form.university_id.value|default:'' }}{% else %}{% firstof form.university_id.value account.university_id '' %}{% endif %}"
+                        pattern="^[A-Z]{3}/\d{4}/\d{2}$"
+                        title="Use 3 uppercase letters, 4 digits, and 2 digits (e.g., NSR/1879/17)."
+                        placeholder="NSR/1879/17"
+                        autocomplete="off"
+                        aria-describedby="id_university_id_help{% if form.university_id.errors %} id_university_id_error{% endif %}"
+                        {% if form.university_id.errors %}aria-invalid="true"{% endif %}
+                        required>
+                    <div id="id_university_id_help" class="form-text">
+                        Format: <code>NSR/1879/17</code> (stored uppercase).
+                    </div>
+                    {% if form.university_id.errors %}
+                    <div id="id_university_id_error" class="invalid-feedback d-block">
+                        {% for error in form.university_id.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_email" class="form-label fw-medium">University email</label>
+                    <input
+                        type="email"
+                        class="form-control app-form-control {% if form.email.errors %}is-invalid{% endif %}"
+                        id="id_email"
+                        name="email"
+                        value="{% if form.is_bound %}{{ form.email.value|default:'' }}{% else %}{% firstof form.email.value account.email '' %}{% endif %}"
+                        autocomplete="email"
+                        aria-describedby="id_email_help{% if form.email.errors %} id_email_error{% endif %}"
+                        {% if form.email.errors %}aria-invalid="true"{% endif %}
+                        required>
+                    <div id="id_email_help" class="form-text">Stored lowercase.</div>
+                    {% if form.email.errors %}
+                    <div id="id_email_error" class="invalid-feedback d-block">
+                        {% for error in form.email.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-12 col-sm-6">
+                        <label for="id_department" class="form-label fw-medium">Department</label>
+                        <input
+                            type="text"
+                            class="form-control app-form-control {% if form.department.errors %}is-invalid{% endif %}"
+                            id="id_department"
+                            name="department"
+                            value="{% if form.is_bound %}{{ form.department.value|default:'' }}{% else %}{% firstof form.department.value account.department '' %}{% endif %}"
+                            maxlength="150"
+                            autocomplete="organization-title"
+                            {% if form.department.errors %}aria-describedby="id_department_error" aria-invalid="true"{% endif %}
+                            required>
+                        {% if form.department.errors %}
+                        <div id="id_department_error" class="invalid-feedback d-block">
+                            {% for error in form.department.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-12 col-sm-6">
+                        <label for="id_study_year" class="form-label fw-medium">Study year</label>
+                        {% if form.is_bound %}
+                            {% firstof form.study_year.value '' as selected_year %}
+                        {% else %}
+                            {% firstof form.study_year.value account.study_year '' as selected_year %}
+                        {% endif %}
+                        <select
+                            class="form-select app-form-control {% if form.study_year.errors %}is-invalid{% endif %}"
+                            id="id_study_year"
+                            name="study_year"
+                            {% if form.study_year.errors %}aria-describedby="id_study_year_error" aria-invalid="true"{% endif %}
+                            required>
+                            <option value="" disabled {% if not selected_year %}selected{% endif %}>Select your study year</option>
+                            <option value="1" {% if selected_year|stringformat:'s' == '1' %}selected{% endif %}>Year 1</option>
+                            <option value="2" {% if selected_year|stringformat:'s' == '2' %}selected{% endif %}>Year 2</option>
+                            <option value="3" {% if selected_year|stringformat:'s' == '3' %}selected{% endif %}>Year 3</option>
+                            <option value="4" {% if selected_year|stringformat:'s' == '4' %}selected{% endif %}>Year 4</option>
+                            <option value="5" {% if selected_year|stringformat:'s' == '5' %}selected{% endif %}>Year 5</option>
+                            <option value="6" {% if selected_year|stringformat:'s' == '6' %}selected{% endif %}>Year 6</option>
+                            <option value="7" {% if selected_year|stringformat:'s' == '7' %}selected{% endif %}>Year 7</option>
+                        </select>
+                        {% if form.study_year.errors %}
+                        <div id="id_study_year_error" class="invalid-feedback d-block">
+                            {% for error in form.study_year.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_id_photo" class="form-label fw-medium">Replacement Student ID photo</label>
+                    <input
+                        type="file"
+                        class="form-control app-form-control {% if form.id_photo.errors %}is-invalid{% endif %}"
+                        id="id_id_photo"
+                        name="id_photo"
+                        accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                        data-max-size-bytes="2097152"
+                        aria-describedby="id_id_photo_help id_id_photo_client_error{% if form.id_photo.errors %} id_id_photo_error{% endif %}"
+                        {% if form.id_photo.errors %}aria-invalid="true"{% endif %}
+                        required>
+                    <div id="id_id_photo_help" class="form-text">
+                        Upload a clear JPG or PNG image (max 2 MB) for identity verification.
+                    </div>
+                    <div id="id_id_photo_client_error" class="invalid-feedback d-none" aria-live="polite"></div>
+                    {% if form.id_photo.errors %}
+                    <div id="id_id_photo_error" class="invalid-feedback d-block">
+                        {% for error in form.id_photo.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                {% if form.consent %}
+                <div class="mb-4">
+                    <div class="form-check mb-0 d-flex align-items-start gap-2">
+                        <input
+                            class="form-check-input mt-1 {% if form.consent.errors %}is-invalid{% endif %}"
+                            type="checkbox"
+                            id="id_consent"
+                            name="consent"
+                            {% if form.consent.value %}checked{% endif %}
+                            {% if form.consent.errors %}aria-describedby="id_consent_error" aria-invalid="true"{% endif %}
+                            required>
+                        <label class="form-check-label" for="id_consent">
+                            I confirm my details are accurate{% if privacy_notice_url and privacy_notice_url != '#' %} and accept the <a href="{{ privacy_notice_url }}">student privacy notice</a>{% endif %}.
+                        </label>
+                    </div>
+                    {% if form.consent.errors %}
+                    <div id="id_consent_error" class="invalid-feedback d-block">
+                        {% for error in form.consent.errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <button type="submit" class="btn-app-primary w-100" data-status-submit-btn>
+                    Resubmit Registration
+                </button>
+            </form>
+        </section>
+        {% endif %}
+
+        {% else %}
+        <section class="surface-card empty-state" aria-label="Account status unavailable">
+            <span class="app-icon-tile app-tile-blue" aria-hidden="true">
+                <i class="bi bi-person-badge"></i>
+            </span>
+            <h2 class="h6 mb-0">Account status unavailable</h2>
+            <p class="text-muted small mb-0">
+                Your current verification status could not be determined. Please sign in again or contact support.
+            </p>
+        </section>
+        {% endif %}
+    </div>
+</main>
+{% endblock %}

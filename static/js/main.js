@@ -35,6 +35,39 @@ const App = {
         this.initRegistrationVerifications();
         this.initUserManagement();
         this.initAuditLog();
+        this.initAccountStatus();
+    },
+
+    /**
+     * Prevent accidental duplicate submissions on the Account Status resubmission form.
+     * File type/size validation for #id_id_photo is handled by App.initIdPhotoValidation().
+     */
+    initAccountStatus() {
+        const resubmitForm = document.querySelector('[data-status-resubmit-form]');
+        if (!resubmitForm) {
+            return;
+        }
+
+        const submitBtn = resubmitForm.querySelector('[data-status-submit-btn]');
+        let isSubmitting = false;
+
+        resubmitForm.addEventListener('submit', (event) => {
+            if (isSubmitting) {
+                event.preventDefault();
+                return;
+            }
+            if (!resubmitForm.checkValidity()) {
+                return;
+            }
+            isSubmitting = true;
+            resubmitForm.setAttribute('aria-busy', 'true');
+            if (submitBtn) {
+                window.setTimeout(() => {
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = 'Resubmitting...';
+                }, 0);
+            }
+        });
     },
 
     /**
