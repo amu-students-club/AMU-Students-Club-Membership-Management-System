@@ -37,6 +37,43 @@ const App = {
         this.initAuditLog();
         this.initAccountStatus();
         this.initPasswordChange();
+        this.initProfileEdit();
+    },
+
+    /**
+     * Prevent accidental duplicate submissions and provide client-side usability validation
+     * on the Student Profile edit form. Verified identity fields remain read-only.
+     */
+    initProfileEdit() {
+        const form = document.querySelector('[data-profile-edit-form]');
+        if (!form) {
+            return;
+        }
+
+        const submitBtn = form.querySelector('[data-profile-submit-btn]');
+        let isSubmitting = false;
+
+        form.addEventListener('submit', (event) => {
+            if (isSubmitting) {
+                event.preventDefault();
+                return;
+            }
+            if (!form.checkValidity()) {
+                event.preventDefault();
+                const firstInvalid = form.querySelector(':invalid');
+                if (firstInvalid) {
+                    firstInvalid.focus();
+                }
+                return;
+            }
+            isSubmitting = true;
+            form.setAttribute('aria-busy', 'true');
+            if (submitBtn) {
+                window.setTimeout(() => {
+                    submitBtn.disabled = true;
+                }, 0);
+            }
+        });
     },
 
     /**

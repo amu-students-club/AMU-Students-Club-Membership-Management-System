@@ -3,27 +3,54 @@
 {% block title %}My Profile | AMU Students Club Membership Management System{% endblock %}
 
 {% block dashboard_content %}
-{# Temporary URL placeholder (edit_profile_url) is used until backend edit profile routes and editable fields are confirmed. #}
+{#
+  Student Profile: View and Edit Own Profile (SRS v3.0, FR-09)
+
+  Expected Django context contract (subject to backend confirmation):
+  - profile / request.user: authenticated student's own account/profile
+  - verification_status, account_status: optional explicit status strings
+  - edit_profile_url: optional URL to enter edit mode or POST profile updates
+  - profile_url / cancel_url: optional URL to return to view mode when editing
+  - form: optional Django Form/ModelForm for editing non-identity profile fields
+          (e.g., email, department, study_year). Verified identity fields
+          (full_name, university_id) remain read-only and must be enforced server-side.
+  - is_editing: optional boolean indicating edit mode
+#}
 
 {# 1. Page Heading #}
 <div class="dashboard-page-header">
     <div>
-        <h1 class="page-title mb-1">My Profile</h1>
+        <h1 class="page-title mb-1">{% if form or is_editing %}Edit Profile{% else %}My Profile{% endif %}</h1>
         <p class="text-muted mb-0">
+            {% if form or is_editing %}
+            Update your editable profile details. Verified identity fields cannot be changed here.
+            {% else %}
             View your student profile details and account verification status.
+            {% endif %}
         </p>
     </div>
-    {% if edit_profile_url and edit_profile_url != '#' %}
-    <a href="{{ edit_profile_url }}" class="btn-app-secondary">
-        <i class="bi bi-pencil-square" aria-hidden="true"></i>
-        <span>Edit Profile</span>
-    </a>
-    {% else %}
-    <span class="app-status-badge app-status-info">
-        <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit Profile Unavailable
-    </span>
+
+    {% if not form and not is_editing %}
+        {% if edit_profile_url and edit_profile_url != '#' %}
+        <a href="{{ edit_profile_url }}" class="btn-app-secondary">
+            <i class="bi bi-pencil-square" aria-hidden="true"></i>
+            <span>Edit Profile</span>
+        </a>
+        {% else %}
+        <span class="app-status-badge app-status-info">
+            <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit Profile Unavailable
+        </span>
+        {% endif %}
     {% endif %}
 </div>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} mb-4" role="alert">
+        {{ message }}
+    </div>
+    {% endfor %}
+{% endif %}
 
 {% if not profile and not request.user.is_authenticated %}
 <div class="alert alert-info mb-4" role="status">
@@ -64,53 +91,138 @@
 </section>
 
 <div class="row g-4 align-items-start">
-    {# 3. Personal Information Section #}
+    {# 3. Personal Information Section (View or Edit Mode) #}
     <section class="col-12 col-lg-8" aria-labelledby="personal-info-heading">
         <div class="surface-card p-4">
             <h2 id="personal-info-heading" class="h5 mb-4">Personal Information</h2>
 
-            <dl class="row g-4 mb-0">
-                <div class="col-12 col-sm-6">
-                    <dt class="text-muted small fw-medium mb-1">Full name</dt>
-                    <dd class="fw-semibold text-ink mb-0">
-                        {% firstof profile.full_name request.user.get_full_name 'Not provided' %}
-                    </dd>
+            {% if form %}
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger mb-4" role="alert">
+                    {% for error in form.non_field_errors %}
+                    <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {# Locked Verified Identity Fields (Read-Only) #}
+                <div class="p-3 rounded-3 border bg-light-subtle mb-4">
+                    <div class="d-flex align-items-center gap-2 small fw-semibold text-ink mb-2">
+                        <i class="bi bi-lock" aria-hidden="true"></i>
+                        <span>Verified Identity Information (Read-Only)</span>
+                    </div>
+                    <p class="text-muted small mb-3">
+                        Your verified full name and university ID are locked after verification and cannot be edited here.
+                    </p>
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6">
+                            <label for="locked_full_name" class="form-label small text-muted fw-medium mb-1">Full name</label>
+                            <input
+                                type="text"
+                                id="locked_full_name"
+                                class="form-control app-form-control bg-light"
+                                value="{% firstof profile.full_name request.user.get_full_name 'Not provided' %}"
+                                readonly
+                                aria-readonly="true">
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label for="locked_university_id" class="form-label small text-muted fw-medium mb-1">University ID</label>
+                            <input
+                                type="text"
+                                id="locked_university_id"
+                                class="form-control app-form-control bg-light"
+                                value="{% firstof profile.university_id request.user.university_id 'Not provided' %}"
+                                readonly
+                                aria-readonly="true">
+                        </div>
+                    </div>
                 </div>
 
-                <div class="col-12 col-sm-6">
-                    <dt class="text-muted small fw-medium mb-1">University ID</dt>
-                    <dd class="fw-semibold text-ink mb-0">
-                        {% firstof profile.university_id request.user.university_id 'Not provided' %}
-                    </dd>
-                </div>
+                {# Editable Profile Form #}
+                <form
+                    method="post"
+                    {% if edit_profile_url and edit_profile_url != '#' %}action="{{ edit_profile_url }}"{% endif %}
+                    data-profile-edit-form>
+                    {% csrf_token %}
+                    {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
 
-                <div class="col-12 col-sm-6">
-                    <dt class="text-muted small fw-medium mb-1">Email address</dt>
-                    <dd class="fw-semibold text-ink text-break mb-0">
-                        {% firstof profile.email request.user.email 'Not provided' %}
-                    </dd>
-                </div>
+                    <div class="row g-3">
+                        {% for field in form.visible_fields %}
+                            {% if field.name != 'full_name' and field.name != 'university_id' %}
+                            <div class="col-12">
+                                <label for="{{ field.id_for_label }}" class="form-label fw-medium">
+                                    {{ field.label }}
+                                    {% if field.field.required %}<span class="text-danger" aria-hidden="true">*</span>{% endif %}
+                                </label>
+                                {{ field }}
+                                {% if field.help_text %}
+                                <div class="form-text">{{ field.help_text }}</div>
+                                {% endif %}
+                                {% if field.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in field.errors %}<div>{{ error }}</div>{% endfor %}
+                                </div>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
 
-                <div class="col-12 col-sm-6">
-                    <dt class="text-muted small fw-medium mb-1">Department</dt>
-                    <dd class="fw-semibold text-ink mb-0">
-                        {% firstof profile.department request.user.department 'Not provided' %}
-                    </dd>
-                </div>
-
-                <div class="col-12 col-sm-6">
-                    <dt class="text-muted small fw-medium mb-1">Study year</dt>
-                    <dd class="fw-semibold text-ink mb-0">
-                        {% if profile.study_year %}
-                            Year {{ profile.study_year }}
-                        {% elif request.user.study_year %}
-                            Year {{ request.user.study_year }}
-                        {% else %}
-                            Not provided
+                    <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 mt-4">
+                        {% firstof cancel_url profile_url '' as back_url %}
+                        {% if back_url and back_url != '#' %}
+                        <a href="{{ back_url }}" class="btn-app-secondary">Cancel</a>
                         {% endif %}
-                    </dd>
-                </div>
-            </dl>
+                        <button type="submit" class="btn-app-primary" data-profile-submit-btn>
+                            <i class="bi bi-check-lg" aria-hidden="true"></i>
+                            <span>Save Changes</span>
+                        </button>
+                    </div>
+                </form>
+            {% else %}
+                <dl class="row g-4 mb-0">
+                    <div class="col-12 col-sm-6">
+                        <dt class="text-muted small fw-medium mb-1">Full name</dt>
+                        <dd class="fw-semibold text-ink mb-0">
+                            {% firstof profile.full_name request.user.get_full_name 'Not provided' %}
+                        </dd>
+                    </div>
+
+                    <div class="col-12 col-sm-6">
+                        <dt class="text-muted small fw-medium mb-1">University ID</dt>
+                        <dd class="fw-semibold text-ink mb-0">
+                            {% firstof profile.university_id request.user.university_id 'Not provided' %}
+                        </dd>
+                    </div>
+
+                    <div class="col-12 col-sm-6">
+                        <dt class="text-muted small fw-medium mb-1">Email address</dt>
+                        <dd class="fw-semibold text-ink text-break mb-0">
+                            {% firstof profile.email request.user.email 'Not provided' %}
+                        </dd>
+                    </div>
+
+                    <div class="col-12 col-sm-6">
+                        <dt class="text-muted small fw-medium mb-1">Department</dt>
+                        <dd class="fw-semibold text-ink mb-0">
+                            {% firstof profile.department request.user.department 'Not provided' %}
+                        </dd>
+                    </div>
+
+                    <div class="col-12 col-sm-6">
+                        <dt class="text-muted small fw-medium mb-1">Study year</dt>
+                        <dd class="fw-semibold text-ink mb-0">
+                            {% if profile.study_year %}
+                                Year {{ profile.study_year }}
+                            {% elif request.user.study_year %}
+                                Year {{ request.user.study_year }}
+                            {% else %}
+                                Not provided
+                            {% endif %}
+                        </dd>
+                    </div>
+                </dl>
+            {% endif %}
         </div>
     </section>
 
@@ -151,7 +263,7 @@
                 <div>
                     <dt class="text-muted small fw-medium mb-1">Verification</dt>
                     <dd class="text-muted small mb-0">
-                        University ID and account verification status are managed by university administrators.
+                        University ID, full name, and account verification status are managed by university administrators.
                     </dd>
                 </div>
             </dl>
