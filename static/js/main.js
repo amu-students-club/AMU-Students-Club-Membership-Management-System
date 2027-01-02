@@ -2676,6 +2676,7 @@ const App = {
         const clearButtons = document.querySelectorAll('[data-members-clear]');
         const items = Array.from(document.querySelectorAll('[data-member-item]'));
         const noResults = document.getElementById('membersNoResults');
+        const resultCountEl = document.getElementById('membersResultCount');
 
         if (!searchInput && !statusSelect) {
             return;
@@ -2701,10 +2702,20 @@ const App = {
                 }
             });
 
+            if (resultCountEl) {
+                const total = items.length;
+                const noun = total === 1 ? 'record' : 'records';
+                resultCountEl.textContent = visibleCount === total
+                    ? `Showing ${total} ${noun}`
+                    : `Showing ${visibleCount} of ${total} ${noun}`;
+            }
+
             if (noResults) {
                 noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
             }
         };
+
+        filterMembers();
 
         if (searchInput) {
             searchInput.addEventListener('input', filterMembers);
