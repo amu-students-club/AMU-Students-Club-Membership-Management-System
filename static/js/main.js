@@ -40,6 +40,82 @@ const App = {
         this.initProfileEdit();
         this.initOfficerRequests();
         this.initApplicationWithdrawal();
+        this.initDirectMemberRegistration();
+    },
+
+    /**
+     * Validate University ID format and prevent duplicate submissions
+     * for FR-18 direct registration of a verified student.
+     */
+    initDirectMemberRegistration() {
+        const form = document.querySelector('[data-register-member-form]');
+        if (!form) {
+            return;
+        }
+
+        const uidInput = form.querySelector('input[name="university_id"]');
+        const clientError = document.getElementById('id_direct_university_id_client_error');
+        const submitBtn = form.querySelector('[data-register-member-submit]');
+        const uidPattern = /^[A-Z]{3}\/\d{4}\/\d{2}$/;
+        let isSubmitting = false;
+
+        const clearError = () => {
+            if (uidInput) {
+                uidInput.classList.remove('is-invalid');
+                uidInput.removeAttribute('aria-invalid');
+            }
+            if (clientError) {
+                clientError.textContent = '';
+                clientError.classList.remove('d-block');
+                clientError.classList.add('d-none');
+            }
+        };
+
+        if (uidInput) {
+            uidInput.addEventListener('input', () => {
+                if (uidPattern.test(uidInput.value.trim().toUpperCase())) {
+                    clearError();
+                }
+            });
+        }
+
+        form.addEventListener('submit', (event) => {
+            if (isSubmitting) {
+                event.preventDefault();
+                return;
+            }
+
+            if (uidInput) {
+                const normalized = uidInput.value.trim().toUpperCase();
+                uidInput.value = normalized;
+                if (!uidPattern.test(normalized)) {
+                    event.preventDefault();
+                    uidInput.classList.add('is-invalid');
+                    uidInput.setAttribute('aria-invalid', 'true');
+                    if (clientError) {
+                        clientError.textContent = 'Enter a valid University ID in the format NSR/1879/17.';
+                        clientError.classList.remove('d-none');
+                        clientError.classList.add('d-block');
+                    }
+                    uidInput.focus();
+                    return;
+                }
+            }
+
+            if (!form.checkValidity()) {
+                event.preventDefault();
+                return;
+            }
+
+            isSubmitting = true;
+            form.setAttribute('aria-busy', 'true');
+            if (submitBtn) {
+                window.setTimeout(() => {
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = 'Registering...';
+                }, 0);
+            }
+        });
     },
 
     /**

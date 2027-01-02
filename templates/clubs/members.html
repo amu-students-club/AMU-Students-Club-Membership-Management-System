@@ -17,7 +17,14 @@
       start_date / joined_at, end_date / left_at / ended_at
       optional reason / notes / rejection_reason
   - dashboard_url (optional URL back to club dashboard)
+  - register_member_url (optional POST endpoint for FR-18 direct registration of a verified student)
+  - register_member_form (optional Django Form/ModelForm for FR-18, e.g., university_id)
   - active_page ('members' or 'memberships')
+
+  FR-18 backend responsibilities (enforced server-side):
+  - Only authorized club officers can register a verified student directly.
+  - Student must already be verified and active, with no duplicate active membership.
+  - Handle any existing pending application per SRS rules and record an audit log entry.
 #}
 
 {# Section A: Page Header #}
@@ -34,12 +41,20 @@
         </p>
     </div>
 
-    {% if dashboard_url and dashboard_url != '#' %}
-    <a href="{{ dashboard_url }}" class="btn-app-secondary">
-        <i class="bi bi-arrow-left" aria-hidden="true"></i>
-        <span>Back to Club Dashboard</span>
-    </a>
-    {% endif %}
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        {% if register_member_url and register_member_url != '#' %}
+        <a href="#registerMemberSection" class="btn-app-primary">
+            <i class="bi bi-person-plus" aria-hidden="true"></i>
+            <span>Register Verified Student</span>
+        </a>
+        {% endif %}
+        {% if dashboard_url and dashboard_url != '#' %}
+        <a href="{{ dashboard_url }}" class="btn-app-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Back to Club Dashboard</span>
+        </a>
+        {% endif %}
+    </div>
 </div>
 
 {% if messages %}
@@ -91,6 +106,85 @@
         </div>
     </div>
 </section>
+
+{# Conditional FR-18: Register Verified Student Directly #}
+{% if register_member_url and register_member_url != '#' or register_member_form %}
+<section class="surface-card p-4 mb-4" id="registerMemberSection" aria-labelledby="registerMemberHeading">
+    <h2 class="h5 mb-1" id="registerMemberHeading">Register Verified Student</h2>
+    <p class="text-muted small mb-3">
+        Directly register an already verified, active student into this club using their University ID.
+    </p>
+
+    {% if register_member_form.non_field_errors %}
+    <div class="alert alert-danger mb-3" role="alert">
+        {% for error in register_member_form.non_field_errors %}
+        <div>{{ error }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <form
+        method="post"
+        {% if register_member_url and register_member_url != '#' %}action="{{ register_member_url }}"{% endif %}
+        class="row g-3 align-items-end"
+        data-register-member-form>
+        {% csrf_token %}
+
+        {% if register_member_form %}
+            {% for hidden in register_member_form.hidden_fields %}{{ hidden }}{% endfor %}
+            {% for field in register_member_form.visible_fields %}
+            <div class="col-12 col-md-8">
+                <label for="{{ field.id_for_label }}" class="form-label fw-medium">
+                    {{ field.label }}
+                    {% if field.field.required %}<span class="text-danger" aria-hidden="true">*</span>{% endif %}
+                </label>
+                {{ field }}
+                {% if field.help_text %}
+                <div class="form-text">{{ field.help_text }}</div>
+                {% endif %}
+                {% if field.errors %}
+                <div class="invalid-feedback d-block">
+                    {% for error in field.errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="col-12 col-md-8">
+                <label for="id_direct_university_id" class="form-label fw-medium">
+                    University ID <span class="text-danger" aria-hidden="true">*</span>
+                </label>
+                <input
+                    type="text"
+                    id="id_direct_university_id"
+                    name="university_id"
+                    class="form-control app-form-control"
+                    pattern="^[A-Z]{3}/\d{4}/\d{2}$"
+                    title="Use 3 uppercase letters, 4 digits, and 2 digits (e.g., NSR/1879/17)."
+                    placeholder="NSR/1879/17"
+                    autocomplete="off"
+                    aria-describedby="id_direct_university_id_help id_direct_university_id_client_error"
+                    required>
+                <div id="id_direct_university_id_help" class="form-text">
+                    Format: <code>NSR/1879/17</code>. The student account must already be verified and active.
+                </div>
+                <div id="id_direct_university_id_client_error" class="invalid-feedback d-none" role="alert"></div>
+            </div>
+        {% endif %}
+
+        <div class="col-12 col-md-4 d-grid">
+            <button
+                type="submit"
+                class="btn-app-primary w-100"
+                data-register-member-submit
+                {% if not register_member_url or register_member_url == '#' %}disabled{% endif %}>
+                <i class="bi bi-person-plus" aria-hidden="true"></i>
+                <span>Register Student</span>
+            </button>
+        </div>
+    </form>
+</section>
+{% endif %}
 
 {# Section C: Search & Filtering #}
 <section class="surface-card p-3 mb-4" aria-label="Search and filter members">
