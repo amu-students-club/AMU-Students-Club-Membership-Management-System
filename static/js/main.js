@@ -33,6 +33,264 @@ const App = {
         this.initExecutiveDashboard();
         this.initNotifications();
         this.initRegistrationVerifications();
+        this.initUserManagement();
+    },
+
+    /**
+     * Filter users in System Admin User Management and handle status/role confirmation modals.
+     */
+    initUserManagement() {
+        const searchInput = document.querySelector('[data-user-mgmt-search]');
+        const statusSelect = document.querySelector('[data-user-mgmt-status]');
+        const roleSelect = document.querySelector('[data-user-mgmt-role]');
+        const clearButtons = document.querySelectorAll('[data-user-mgmt-clear]');
+        const items = Array.from(document.querySelectorAll('[data-user-mgmt-item]'));
+        const noResults = document.getElementById('userMgmtNoResults');
+        const countEl = document.getElementById('userMgmtResultCount');
+
+        if ((searchInput || statusSelect || roleSelect) && items.length) {
+            const filterUsers = () => {
+                const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                const status = statusSelect ? statusSelect.value.toLowerCase() : 'all';
+                const role = roleSelect ? roleSelect.value.toLowerCase() : 'all';
+                const total = items.length;
+                let visibleCount = 0;
+
+                items.forEach((item) => {
+                    const name = (item.getAttribute('data-user-name') || '').toLowerCase();
+                    const uid = (item.getAttribute('data-user-uid') || '').toLowerCase();
+                    const email = (item.getAttribute('data-user-email') || '').toLowerCase();
+                    const itemStatus = (item.getAttribute('data-user-status') || '').toLowerCase();
+                    const itemRole = (item.getAttribute('data-user-role') || '').toLowerCase();
+
+                    const matchesQuery = !query || name.includes(query) || uid.includes(query) || email.includes(query);
+                    const matchesStatus = status === 'all' || itemStatus === status;
+                    const matchesRole = role === 'all' || itemRole === role;
+                    const visible = matchesQuery && matchesStatus && matchesRole;
+
+                    item.classList.toggle('d-none', !visible);
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+                });
+
+                if (countEl) {
+                    const noun = total === 1 ? 'user' : 'users';
+                    countEl.textContent = visibleCount === total
+                        ? `Showing ${total} ${noun}`
+                        : `Showing ${visibleCount} of ${total} ${noun}`;
+                }
+
+                if (noResults) {
+                    noResults.classList.toggle('d-none', !(items.length > 0 && visibleCount === 0));
+                }
+            };
+
+            filterUsers();
+
+            if (searchInput) {
+                searchInput.addEventListener('input', filterUsers);
+            }
+            if (statusSelect) {
+                statusSelect.addEventListener('change', filterUsers);
+            }
+            if (roleSelect) {
+                roleSelect.addEventListener('change', filterUsers);
+            }
+
+            clearButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (searchInput) {
+                        searchInput.value = '';
+                    }
+                    if (statusSelect) {
+                        statusSelect.value = 'all';
+                    }
+                    if (roleSelect) {
+                        roleSelect.value = 'all';
+                    }
+                    filterUsers();
+                    if (searchInput) {
+                        searchInput.focus();
+                    }
+                });
+            });
+        }
+
+        const isValidSameOriginUrl = (rawUrl) => {
+            if (!rawUrl) {
+                return false;
+            }
+            const trimmed = rawUrl.trim();
+            if (!trimmed || trimmed === '#' || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+                return false;
+            }
+            try {
+                const parsed = new URL(trimmed, window.location.href);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                    return false;
+                }
+                return parsed.origin === window.location.origin;
+            } catch (err) {
+                return false;
+            }
+        };
+
+        const statusModal = document.getElementById('userStatusConfirmModal');
+        const statusForm = document.getElementById('userStatusConfirmForm');
+        const statusTitleEl = document.getElementById('userStatusConfirmModalLabel');
+        const statusMsgEl = document.getElementById('userStatusConfirmMessage');
+        const statusSubmitBtn = document.getElementById('userStatusConfirmSubmit');
+        const statusButtons = document.querySelectorAll('[data-user-status-btn]');
+
+        const resetStatusModal = () => {
+            if (statusForm) {
+                statusForm.setAttribute('action', '');
+                statusForm.removeAttribute('aria-busy');
+            }
+            if (statusSubmitBtn) {
+                statusSubmitBtn.disabled = true;
+                statusSubmitBtn.textContent = 'Confirm';
+                statusSubmitBtn.className = 'btn btn-primary';
+            }
+            if (statusTitleEl) {
+                statusTitleEl.textContent = 'Update Account Status';
+            }
+            if (statusMsgEl) {
+                statusMsgEl.textContent = 'Confirm account status change for this user.';
+            }
+        };
+
+        if (statusModal && statusForm && statusSubmitBtn) {
+            let statusSubmitting = false;
+            resetStatusModal();
+
+            statusButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const url = btn.getAttribute('data-toggle-url') || '';
+                    const userName = (btn.getAttribute('data-user-name') || '').trim() || 'this user';
+                    const isActive = btn.getAttribute('data-user-active') === 'true';
+
+                    if (isValidSameOriginUrl(url)) {
+                        statusForm.setAttribute('action', url.trim());
+                        statusSubmitBtn.disabled = false;
+                        if (statusTitleEl) {
+                            statusTitleEl.textContent = isActive ? 'Deactivate Account' : 'Activate Account';
+                        }
+                        if (statusMsgEl) {
+                            statusMsgEl.textContent = isActive
+                                ? `Are you sure you want to deactivate ${userName}? They will no longer be able to sign in.`
+                                : `Are you sure you want to reactivate ${userName}?`;
+                        }
+                        statusSubmitBtn.textContent = isActive ? 'Deactivate Account' : 'Activate Account';
+                        statusSubmitBtn.className = isActive ? 'btn btn-danger' : 'btn-app-primary';
+                    } else {
+                        resetStatusModal();
+                    }
+                });
+            });
+
+            statusForm.addEventListener('submit', (event) => {
+                const actionUrl = statusForm.getAttribute('action') || '';
+                if (statusSubmitting || statusSubmitBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
+                    event.preventDefault();
+                    return;
+                }
+                statusSubmitting = true;
+                statusForm.setAttribute('aria-busy', 'true');
+                window.setTimeout(() => {
+                    statusSubmitBtn.disabled = true;
+                }, 0);
+            });
+
+            statusModal.addEventListener('hidden.bs.modal', () => {
+                statusSubmitting = false;
+                resetStatusModal();
+            });
+        }
+
+        const roleModal = document.getElementById('userRoleConfirmModal');
+        const roleForm = document.getElementById('userRoleConfirmForm');
+        const roleNameEl = document.getElementById('userRoleModalName');
+        const roleCurrentEl = document.getElementById('userRoleModalCurrent');
+        const roleModalSelect = document.getElementById('userRoleModalSelect');
+        const roleSubmitBtn = document.getElementById('userRoleConfirmSubmit');
+        const roleButtons = document.querySelectorAll('[data-user-role-btn]');
+
+        const resetRoleModal = () => {
+            if (roleForm) {
+                roleForm.setAttribute('action', '');
+                roleForm.removeAttribute('aria-busy');
+            }
+            if (roleSubmitBtn) {
+                roleSubmitBtn.disabled = true;
+            }
+            if (roleNameEl) {
+                roleNameEl.textContent = 'this user';
+            }
+            if (roleCurrentEl) {
+                roleCurrentEl.textContent = 'Not assigned';
+            }
+            if (roleModalSelect) {
+                roleModalSelect.value = '';
+            }
+        };
+
+        if (roleModal && roleForm && roleSubmitBtn) {
+            let roleSubmitting = false;
+            resetRoleModal();
+
+            roleButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const url = btn.getAttribute('data-role-url') || '';
+                    const userName = (btn.getAttribute('data-user-name') || '').trim() || 'this user';
+                    const currentRoleKey = btn.getAttribute('data-current-role-key') || '';
+                    const currentRoleLabel = (btn.getAttribute('data-current-role-label') || '').trim() || 'Not assigned';
+
+                    if (isValidSameOriginUrl(url)) {
+                        roleForm.setAttribute('action', url.trim());
+                        roleSubmitBtn.disabled = false;
+                        if (roleNameEl) {
+                            roleNameEl.textContent = userName;
+                        }
+                        if (roleCurrentEl) {
+                            roleCurrentEl.textContent = currentRoleLabel;
+                        }
+                        if (roleModalSelect && currentRoleKey) {
+                            roleModalSelect.value = currentRoleKey;
+                        }
+                    } else {
+                        resetRoleModal();
+                    }
+                });
+            });
+
+            roleForm.addEventListener('submit', (event) => {
+                const actionUrl = roleForm.getAttribute('action') || '';
+                if (roleSubmitting || roleSubmitBtn.disabled || !isValidSameOriginUrl(actionUrl)) {
+                    event.preventDefault();
+                    return;
+                }
+                const userName = roleNameEl ? roleNameEl.textContent : 'this user';
+                const currentLabel = roleCurrentEl ? roleCurrentEl.textContent : '';
+                const selectedOpt = roleModalSelect && roleModalSelect.options[roleModalSelect.selectedIndex];
+                const newLabel = selectedOpt ? selectedOpt.text : '';
+                if (!window.confirm(`Change global role for ${userName} from "${currentLabel}" to "${newLabel}"?`)) {
+                    event.preventDefault();
+                    return;
+                }
+                roleSubmitting = true;
+                roleForm.setAttribute('aria-busy', 'true');
+                window.setTimeout(() => {
+                    roleSubmitBtn.disabled = true;
+                }, 0);
+            });
+
+            roleModal.addEventListener('hidden.bs.modal', () => {
+                roleSubmitting = false;
+                resetRoleModal();
+            });
+        }
     },
 
     /**
