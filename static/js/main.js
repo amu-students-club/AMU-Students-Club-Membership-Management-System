@@ -36,6 +36,126 @@ const App = {
         this.initUserManagement();
         this.initAuditLog();
         this.initAccountStatus();
+        this.initPasswordChange();
+    },
+
+    /**
+     * Validate password change fields (SRS FR-07: >= 8 chars, not numeric-only, confirmation match)
+     * and prevent accidental duplicate submissions.
+     */
+    initPasswordChange() {
+        const form = document.querySelector('[data-password-change-form]');
+        if (!form) {
+            return;
+        }
+
+        const newPass1 = document.getElementById('id_new_password1');
+        const newPass2 = document.getElementById('id_new_password2');
+        const err1 = document.getElementById('id_new_password1_client_error');
+        const err2 = document.getElementById('id_new_password2_client_error');
+        const submitBtn = form.querySelector('[data-password-change-submit]');
+        let isSubmitting = false;
+
+        const setFieldError = (input, errorBox, message) => {
+            if (!input) {
+                return;
+            }
+            if (message) {
+                input.classList.add('is-invalid');
+                input.setAttribute('aria-invalid', 'true');
+                if (errorBox) {
+                    errorBox.textContent = message;
+                    errorBox.classList.remove('d-none');
+                    errorBox.classList.add('d-block');
+                }
+            } else {
+                input.classList.remove('is-invalid');
+                input.removeAttribute('aria-invalid');
+                if (errorBox) {
+                    errorBox.textContent = '';
+                    errorBox.classList.remove('d-block');
+                    errorBox.classList.add('d-none');
+                }
+            }
+        };
+
+        const validateNewPassword1 = () => {
+            if (!newPass1) {
+                return true;
+            }
+            const val = newPass1.value;
+            if (!val) {
+                setFieldError(newPass1, err1, '');
+                return false;
+            }
+            if (val.length < 8) {
+                setFieldError(newPass1, err1, 'Password must be at least 8 characters long.');
+                return false;
+            }
+            if (/^\d+$/.test(val)) {
+                setFieldError(newPass1, err1, 'Password cannot contain only numeric characters.');
+                return false;
+            }
+            setFieldError(newPass1, err1, '');
+            return true;
+        };
+
+        const validateNewPassword2 = () => {
+            if (!newPass1 || !newPass2) {
+                return true;
+            }
+            if (!newPass2.value) {
+                setFieldError(newPass2, err2, '');
+                return false;
+            }
+            if (newPass1.value !== newPass2.value) {
+                setFieldError(newPass2, err2, 'Password confirmation must match the new password.');
+                return false;
+            }
+            setFieldError(newPass2, err2, '');
+            return true;
+        };
+
+        if (newPass1) {
+            newPass1.addEventListener('input', () => {
+                validateNewPassword1();
+                if (newPass2 && newPass2.value) {
+                    validateNewPassword2();
+                }
+            });
+        }
+
+        if (newPass2) {
+            newPass2.addEventListener('input', validateNewPassword2);
+        }
+
+        form.addEventListener('submit', (event) => {
+            if (isSubmitting) {
+                event.preventDefault();
+                return;
+            }
+
+            const ok1 = validateNewPassword1();
+            const ok2 = validateNewPassword2();
+
+            if (!form.checkValidity() || !ok1 || !ok2) {
+                event.preventDefault();
+                if (!ok1 && newPass1) {
+                    newPass1.focus();
+                } else if (!ok2 && newPass2) {
+                    newPass2.focus();
+                }
+                return;
+            }
+
+            isSubmitting = true;
+            form.setAttribute('aria-busy', 'true');
+            if (submitBtn) {
+                window.setTimeout(() => {
+                    submitBtn.disabled = true;
+                }, 0);
+            }
+        });
     },
 
     /**
